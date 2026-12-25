@@ -18,10 +18,10 @@ export function usePacker() {
 export const pack = bytes => packer.run({ do: 'pack', bytes, against: null });
 export const unpack = bytes => packer.run({ do: 'unpack', bytes, against: null });
 
-/** A picture file → { width, height, tiles }. Throws an Error with 'unreadable', 'side' or 'pixels'. */
-export async function openPicture(file) {
+/** A picture file → { width, height, tiles }. `into` is the open picture ({ width, height }) it becomes a layer of. Throws an Error with 'unreadable', 'side' or 'pixels'. */
+export async function openPicture(file, into = null) {
   const tiles = new Map();
-  const { width, height } = await decoder.run({ file }, {
+  const { width, height } = await decoder.run({ file, into: into && { width: into.width, height: into.height } }, {
     part: ({ key, w, h, bytes }) => { const s = Snapshot.from(w, h, bytes); if (!s.isEmpty) { tiles.set(key, s); } }
   });
   return { width, height, tiles };

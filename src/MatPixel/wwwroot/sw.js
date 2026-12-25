@@ -13,6 +13,36 @@ const SHELL = ['/offline.html', '/js/offline.js', '/matui/matui.css', '/matui/ma
   '/favicon.svg', '/img/icon-192.png', '/img/icon-512.png', '/img/logo/matpixel-logo.svg', '/img/logo/matpixel-logo-dark.svg', '/manifest.webmanifest',
   // the modules of the editor (kept in step with the folder by tests/js/shell.test.js)
   /* modules:start */
+  '/js/pixel/core/blend.js',
+  '/js/pixel/core/codec.js',
+  '/js/pixel/core/color.js',
+  '/js/pixel/core/document.js',
+  '/js/pixel/core/engine.js',
+  '/js/pixel/core/gpu.js',
+  '/js/pixel/core/history.js',
+  '/js/pixel/core/io.js',
+  '/js/pixel/core/jobs.js',
+  '/js/pixel/core/snapshot.js',
+  '/js/pixel/core/stroke.js',
+  '/js/pixel/core/tiles.js',
+  '/js/pixel/core/view.js',
+  '/js/pixel/editor.js',
+  '/js/pixel/ui/app.js',
+  '/js/pixel/ui/bars.js',
+  '/js/pixel/ui/colour.js',
+  '/js/pixel/ui/commands.js',
+  '/js/pixel/ui/dialogs.js',
+  '/js/pixel/ui/dom.js',
+  '/js/pixel/ui/drafts.js',
+  '/js/pixel/ui/keys.js',
+  '/js/pixel/ui/layers.js',
+  '/js/pixel/ui/menu.js',
+  '/js/pixel/ui/pointer.js',
+  '/js/pixel/ui/texts.js',
+  '/js/pixel/ui/theme.js',
+  '/js/pixel/workers/decode.js',
+  '/js/pixel/workers/encode.js',
+  '/js/pixel/workers/pack.js'
   /* modules:end */
 ];
 

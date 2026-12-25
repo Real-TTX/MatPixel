@@ -40,7 +40,7 @@ const SCREEN_FS = `${HEAD}uniform sampler2D uTex;uniform vec2 uTarget,uPicture;u
 void main(){vec2 p=vec2(gl_FragCoord.x,uTarget.y-gl_FragCoord.y),lo=uView.yz,hi=lo+uPicture*uView.x;
 if(all(greaterThan(p,lo))&&all(lessThan(p,hi))){vec4 c=texelFetch(uTex,ivec2(p),0);vec2 q=floor((p-lo)/(8.*uRatio));
 o=vec4(c.rgb+(1.-c.a)*mix(uLight,uDark,mod(q.x+q.y,2.)),1.);return;}
-vec2 far=max(max(lo-p,p-hi),0.);float d=length(far-vec2(0.,min(4.*uRatio,far.y)))/uRatio;o=vec4(uDesk*(1.-.22*exp(-d*d/200.)),1.);}`;
+vec2 far=max(max(lo-p,p-hi),0.);float d=length(far-vec2(0.,min(4.*uRatio,far.y)))/uRatio;o=vec4(uDesk*(1.-.16*exp(-d*d/110.)),1.);}`;
 
 export class Gpu {
   /** @param budget bytes of textures to keep for pictures  @throws when the browser has no WebGL2 */

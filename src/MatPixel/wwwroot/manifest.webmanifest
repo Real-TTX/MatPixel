@@ -11,7 +11,7 @@
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
   "background_color": "#d9d7d3",
-  "theme_color": "#8f3fbf",
+  "theme_color": "#d9d7d3",
   "categories": ["graphics", "photo", "productivity"],
   "prefer_related_applications": false,
   "icons": [
