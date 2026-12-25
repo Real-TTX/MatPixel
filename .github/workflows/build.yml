@@ -78,7 +78,7 @@ jobs:
         run: dotnet test MatPixel.slnx -c Release --no-build --verbosity normal --logger GitHubActions
 
       - name: Test (JS)
-        run: node --test tests/js
+        run: node --test "tests/js/*.test.js"
 
       - name: Resolve version string
         id: appver

@@ -57,7 +57,7 @@ public sealed partial class PlatformTests
         // widgets only from the tiles that exist, only for administrators (the numbers of the whole installation)
         Assert.Equal(["users"], contributes.Widgets.Select(w => w.Id));
         Assert.All(contributes.Widgets, w => Assert.Equal(MatAudience.Admin, w.Audience));
-        Assert.Equal(["users", "activeLast7Days"], contributes.Widgets[0].Items);
+        Assert.Equal(["users"], contributes.Widgets[0].Items);
         var tiles = definition.Pages.Single(p => p.Id == "overview").Sections.Where(s => s.Kind == "tiles").SelectMany(s => s.Items).ToHashSet();
         Assert.All(contributes.Widgets.SelectMany(w => w.Items), key => Assert.Contains(key, tiles));
 
