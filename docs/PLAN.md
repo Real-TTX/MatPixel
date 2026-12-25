@@ -1,19 +1,19 @@
 # MatPixel: Bauplan
 
-Stand 25.12.2026. Etappe 1 ist im Bau. Name und Akzentfarbe (`#ff5470`) sind Vorschläge.
+Stand 26.12.2026. **Etappe 1 (Kern) ist fertig**, siehe [Abschnitt 7](#7-etappen). Name und Akzentfarbe (`#ff5470`) sind Vorschläge.
 
 MatPixel ist ein Bildeditor mit Ebenen für Windows, macOS und den Browser: so direkt wie Paint.NET, aber modern. Er arbeitet ohne Konto und ohne Server mit
 Dateien auf dem eigenen Computer und lässt sich mit NAS, eigenem Server, MatCloud und MatPhoto verbinden.
 
-![Editor](mockups/editor.png)
+![Der Editor, wie er heute aussieht](images/editor.webp)
 
-Alle Entwürfe liegen in [mockups/](mockups). Die Fotos darin stammen von [Lorem Picsum](https://picsum.photos) (Unsplash-Lizenz).
+Die Entwürfe vom Anfang liegen in [mockups/](mockups). Die Fotos darin stammen von [Lorem Picsum](https://picsum.photos) (Unsplash-Lizenz).
 
 ## 1. Entschieden
 
 | Thema | Entscheidung | Stand |
 | --- | --- | --- |
-| Fenster | **Schwebende Werkzeuge.** Das Bild füllt das Fenster. Eine feste Anordnung wird nicht gebaut, auch nicht als Einstellung. | entschieden 25.12.2026 |
+| Fenster | **Angedockt wie in den anderen Mat-Apps:** Kopfleiste oben, Werkzeuge links, Farbe und Ebenen rechts. **Schwebende Leisten** über dem ganzen Bild gibt es als Schalter im Menü. | entschieden 26.12.2026 (vorher: nur schwebend) |
 | Aufteilung | Foto verbessern (Licht, Farbe, Himmel, Looks) gehört nach **MatPhoto**. Ebenen, Malen, Auswahl, Freistellen und Text gehören nach **MatPixel**. | entschieden 25.12.2026 |
 | Technik | **Ein Editor für alles**, siehe Abschnitt 3. | Vorschlag |
 
@@ -63,14 +63,30 @@ Median und in Klammern der Wert, unter dem 95 % der Bilder liegen. Für 60 Bilde
 - Mit Grafikkarte reicht es, auch ohne jede Optimierung.
 - Ohne Grafikkarte (manche Fernsitzungen, virtuelle Maschinen) sind es etwa 16 Bilder je Sekunde. Deshalb fasst der Kern die Ebenen unter der aktiven zu einem Bild zusammen
   und die darüber dann, wenn sie alle „Normal“ sind. Dann mischt er meist drei statt aller Ebenen.
-- **Noch nicht gemessen:** WebView2 und WKWebView selbst (gemessen wurde Chromium ohne Fenster), Mac, iPhone, mehr als fünf Ebenen. Das ist die erste Aufgabe von Etappe 1.
+
+**Der fertige Kern, gemessen am 26.12.2026** (`tests/e2e/speed.js`): 24 MP, jede Ebene voll, vier Mischmodi, Pinsel mit 200 px, Fenster 1920 × 1080. „Unter 16,7 ms“ ist der Anteil der Bilder beim Malen.
+
+| Wo | Ebenen | Malen, ganzes Bild sichtbar | unter 16,7 ms | Malen bei 100 % | unter 16,7 ms | Bild verschieben |
+| --- | --- | --- | --- | --- | --- | --- |
+| WebView2, Radeon 610M | 4 | 0,9 ms (12,3) | 97 % | 0,9 ms (1,9) | 100 % | 4,7 ms (5,5) |
+| WebView2, Radeon 610M | 8 | 1,0 ms (7,4) | 97 % | 1,0 ms (1,7) | 100 % | 9,6 ms (12,1) |
+| Chromium, Radeon 610M | 4 | 1,3 ms (5,3) | 97 % | 1,4 ms (2,6) | 100 % | 13,0 ms (17,4) |
+| Chromium, Radeon 610M | 8 | 1,2 ms (3,5) | 98 % | 1,6 ms (2,8) | 98 % | 24,0 ms (93,1) |
+| WKWebView, Apple M6 | 4 | 1 ms (2) | 100 % | unter 1 ms (1) | 100 % | 1 ms (2) |
+| WKWebView, Apple M6 | 8 | 1 ms (2) | 100 % | 1 ms (2) | 100 % | 3 ms (10) |
+
+- Die Uhr von WebKit ist nur auf 1 ms genau.
+- Beim Malen mischt der Kern nur die aktive Ebene neu. Deshalb kostet eine Ebene mehr dort fast nichts.
+- Ganz am Anfang gibt es einzelne lange Bilder (0,1 bis 0,9 s), während alle vollen Ebenen zum ersten Mal in die Grafikkarte wandern.
+- Das ganze Bild zu verschieben ist in Chromium mit acht vollen Ebenen nicht flüssig. In WebView2 und auf dem Mac ist es das.
+- **Noch nicht gemessen:** iPhone und iPad (Etappe 5) und ältere Macs.
 
 ### Aufbau
 
 | Teil | Was |
 | --- | --- |
 | **Kern** `wwwroot/js/pixel/core` | Dokument, Kacheln, Ebenen mischen, Pinsel, Auswahl, Verlauf. Kennt keine Oberfläche, eigene Tests. |
-| **Oberfläche** `wwwroot/js/pixel/ui` | schwebende Leisten, Tastatur, Dialoge; MatUi, Look `airy` |
+| **Oberfläche** `wwwroot/js/pixel/ui` | Leisten, Tastatur, Dialoge; MatUi, Look `airy` |
 | **Worker** | PNG packen, PSD lesen, Verlauf komprimieren, damit das Fenster nie stockt |
 | **Web-App** `src/MatPixel` | ASP.NET Core auf .NET 10, Razor Pages, PostgreSQL, MatPlatform; JavaScript ohne Build-Schritt wie in MatFig |
 | **Desktop** `MatPixelDesktop` | Avalonia mit MatDesktop: Fenster, Dateien, NAS, Zwischenablage, Updates, lokale KI. Der Editor kommt als Submodul `external/MatPixel`. |
@@ -106,17 +122,17 @@ prüft ein Test in Etappe 2.
 
 | Bereich | Inhalt |
 | --- | --- |
-| oben links | Logo mit Menü, Name, Speicherstand, Rückgängig und Wiederholen |
-| oben Mitte | geöffnete Bilder als kleine Vorschauen |
-| oben rechts | Teilen, Exportieren, Fensterknöpfe |
+| Kopfleiste | Logo mit Menü, Name, Speicherstand, Rückgängig und Wiederholen; geöffnete Bilder als kleine Vorschauen; Zoom; Exportieren, später Teilen |
+| darunter | die Einstellungen des Werkzeugs in einer Zeile |
 | links | Werkzeuge, darunter Vorder- und Hintergrundfarbe |
-| am Motiv | eine kurze Leiste mit dem, was zur Auswahl passt |
+| am Motiv | eine kurze Leiste mit dem, was zur Auswahl passt (Etappe 2) |
 | rechts | Farbe, darunter Ebenen und Verlauf |
-| unten links | Zoom |
 
-- **Tab** blendet alles aus. Beim Malen werden Leisten durchlässig, sobald der Pinsel ihnen nahekommt.
-- Leisten lassen sich einklappen, aber nicht frei verschieben. So bleibt das Fenster aufgeräumt.
-- Unter 1100 px Breite werden Farbe und Ebenen zu Knöpfen, unter 760 px gilt der Aufbau des iPhones: Werkzeuge unten, Einstellungen als Blatt.
+- **Schwebende Leisten** (Menü): dieselben Teile als Karten über dem Bild, das dann das ganze Fenster füllt. Beim Malen werden sie durchlässig, sobald der Pinsel ihnen nahekommt. Die Wahl bleibt gespeichert.
+
+- **Tab** blendet alles aus.
+- Leisten lassen sich nicht frei verschieben. So bleibt das Fenster aufgeräumt.
+- Unter 1100 px Breite werden Farbe und Ebenen zu Knöpfen, unter 760 px gilt der Aufbau fürs Handy: Werkzeuge unten, Einstellungen als Blatt.
 - Hell und dunkel, Deutsch und Englisch von Anfang an.
 
 ## 5. Verbindungen
@@ -160,10 +176,13 @@ Jede Etappe endet mit etwas, das du ausprobieren kannst.
 
 1. Messung aus Abschnitt 3 in WebView2 (Windows) und WKWebView (Mac) wiederholen, mit 8 Ebenen und mit 24 MP.
 2. Dokument, Kacheln, Mischmodi, Pinsel, Radierer, Rückgängig, Zoom.
-3. Schwebendes Fenster mit Werkzeugen, Farbe und Ebenen. PNG und JPG öffnen und exportieren.
+3. Fenster mit Werkzeugen, Farbe und Ebenen. PNG und JPG öffnen und exportieren.
 
 **Fertig, wenn** man im Browser ein 24-MP-Foto öffnet, auf mehreren Ebenen malt und es dabei auf dem PC aus Abschnitt 3 in 95 % der Bilder unter 16,7 ms bleibt.
 Reicht es in WebView2 oder WKWebView nicht, wird hier neu entschieden, bevor mehr darauf aufbaut.
+
+**Stand 26.12.2026: fertig.** Die Messung reicht überall (Abschnitt 3). Dazu gekommen sind: 17 Mischmodi, Pipette und Hand, Farben aus dem Bild, mehrere offene Bilder, Bilder als Ebene (Ziehen, Einfügen),
+Sicherung im Browser (auch nach Absturz und ohne Netz), installierbar als PWA, Handy und Tablet, hell und dunkel, Deutsch und Englisch.
 
 ### 2. Version 1, ohne Konto
 
