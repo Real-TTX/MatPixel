@@ -1,0 +1,41 @@
+@page "/"
+@model MatPixel.Pages.IndexModel
+@{
+    Layout = "_LayoutAuth";
+    ViewData["Title"] = Ui.AppName;
+    ViewData["Index"] = true;
+    ViewData["AuthClass"] = "mp-landing";
+}
+@* The start page for a visitor: what MatPixel is, a picture of the editor and the way in. The editor needs no account. *@
+
+<section class="mp-hero">
+    <span class="mp-hero__kicker">@Ui.Logo("md")<span>@L["Landing.Kicker"]</span></span>
+    <h1>@L["Landing.Title"]</h1>
+    <p class="mp-hero__lead">@L["Landing.Lead"]</p>
+    <div class="mat-btn-row mat-btn-row--plain mp-hero__actions">
+        <a class="mat-btn mat-btn--primary mat-btn--lg" href="/Editor">@Ui.Icon("brush")<span>@L["Shell.OpenEditor"]</span></a>
+        <a class="mat-btn mat-btn--secondary mat-btn--lg" href="/Account/Login">@Ui.Icon("login")<span>@L["Account.Login.Title"]</span></a>
+    </div>
+    <figure class="mp-hero__sample">
+        <img src="~/img/landing-editor.webp" alt="@L["Landing.SampleAlt"]" width="1440" height="900" asp-append-version="true" />
+    </figure>
+</section>
+
+<section class="mp-features" aria-label="@L["Landing.Features"]">
+    <div class="mat-card"><div class="mat-card__body">
+        <h2>@Ui.Icon("layers")@L["Landing.Layers.Title"]</h2>
+        <p>@L["Landing.Layers.Text"]</p>
+    </div></div>
+    <div class="mat-card"><div class="mat-card__body">
+        <h2>@Ui.Icon("brush")@L["Landing.Brush.Title"]</h2>
+        <p>@L["Landing.Brush.Text"]</p>
+    </div></div>
+    <div class="mat-card"><div class="mat-card__body">
+        <h2>@Ui.Icon("history")@L["Landing.History.Title"]</h2>
+        <p>@L["Landing.History.Text"]</p>
+    </div></div>
+    <div class="mat-card"><div class="mat-card__body">
+        <h2>@Ui.Icon("hard-drive")@L["Landing.Device.Title"]</h2>
+        <p>@L["Landing.Device.Text"]</p>
+    </div></div>
+</section>

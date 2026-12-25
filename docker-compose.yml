@@ -1,0 +1,46 @@
+# MatPixel - Release (branch main, image :latest)
+#   docker compose up -d        ->  http://localhost:7101
+# The first account that registers is the administrator. No variable is needed: MatPixel does its whole job without them.
+# Mattiverse connects the rest by itself (see README); Administration -> Connections shows what is connected.
+name: matpixel
+
+services:
+  web:
+    image: ghcr.io/real-ttx/matpixel:latest
+    restart: unless-stopped
+    ports:
+      - "7101:7101"
+    volumes:
+      - web-data:/data
+    # Optional, none of them is needed; Mattiverse sets them when it installs MatPixel:
+    # environment:
+    #   MAT_API_KEY: ""                    # the key of /api/* (platform contract)
+    #   MAT_FRAME_ANCESTORS: ""            # origins that may show MatPixel in a frame (Mattiverse)
+    #   MATPIXEL_TRUSTED_PROXIES: ""        # addresses/networks of the reverse proxy whose X-Forwarded-* count (default: localhost and private networks, without Host)
+    #   MATIDENTITY_AUTHORITY: ""          # https://id.example.com: sign-in through MatIdentity (identity.oidc)
+    #   MATIDENTITY_CLIENT_ID: "matpixel"
+    #   MATIDENTITY_CLIENT_SECRET: ""
+    #   MATIDENTITY_INTERNAL_URL: ""       # http://matidentity:2300 inside Docker
+    #   MATPIXEL_ADMIN_PASSWORD: ""         # a headless install: the administrator admin@matpixel.local is created with it
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: matpixel
+      POSTGRES_USER: matpixel
+      POSTGRES_PASSWORD: matpixel
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U matpixel -d matpixel"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  web-data:
+  db-data:

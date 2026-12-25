@@ -1,0 +1,41 @@
+@model string
+@inject CurrentUser Me
+@*
+    The menus (SHELL-01 .. SHELL-19): one panel per menu of the switcher at the foot (SHELL-15), the one of the page (the model: its area) shown.
+    - app:      the editor and what MatPixel is
+    - settings: profile, password, my data
+    - admin:    users, connections, system (administrators only)
+*@
+@{
+    var path = Context.Request.Path.Value ?? "/";
+
+    bool Under(string prefix) => path.Equals(prefix, StringComparison.OrdinalIgnoreCase) || path.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase);
+    bool At(string address) => path.Equals(address, StringComparison.OrdinalIgnoreCase);
+    string Cls(bool on) => "mat-nav__item" + (on ? " is-active" : string.Empty);
+    string Cur(bool on) => on ? "page" : null!;
+}
+<nav class="mat-nav__scroll" aria-label="@Ui.AppName" data-nav-panel="app" hidden="@(Model != "app")">
+    <ul class="mat-nav__list">
+        <li><a class="mat-nav__item mat-nav__item--primary" href="/Editor">@Ui.Icon("brush")<span>@L["Shell.OpenEditor"]</span></a></li>
+        <li><a class="@Cls(At("/About"))" href="/About" aria-current="@Cur(At("/About"))">@Ui.Icon("info")<span>@L["About.Title"]</span></a></li>
+    </ul>
+</nav>
+
+<nav class="mat-nav__scroll" aria-label="@L["Settings.Title"]" data-nav-panel="settings" hidden="@(Model != "settings")">
+    <ul class="mat-nav__list">
+        <li><a class="@Cls(At("/Account"))" href="/Account" aria-current="@Cur(At("/Account"))">@Ui.Icon("user")<span>@L["Settings.Profile"]</span></a></li>
+        <li><a class="@Cls(Under("/Account/Password"))" href="/Account/Password" aria-current="@Cur(Under("/Account/Password"))">@Ui.Icon("lock")<span>@L["Password.Title"]</span></a></li>
+        <li><a class="@Cls(Under("/Account/Data"))" href="/Account/Data" aria-current="@Cur(Under("/Account/Data"))">@Ui.Icon("database")<span>@L["Data.Title"]</span></a></li>
+    </ul>
+</nav>
+
+@if (Me.IsAdmin)
+{
+    <nav class="mat-nav__scroll" aria-label="@L["Admin.Title"]" data-nav-panel="admin" hidden="@(Model != "admin")">
+        <ul class="mat-nav__list">
+            <li><a class="@Cls(Under("/Admin/Users"))" href="/Admin/Users" aria-current="@Cur(Under("/Admin/Users"))">@Ui.Icon("user-circle")<span>@L["Users.Title"]</span></a></li>
+            <li><a class="@Cls(Under("/Admin/Connections"))" href="/Admin/Connections" aria-current="@Cur(Under("/Admin/Connections"))">@Ui.Icon("plug")<span>@L["Connections.Title"]</span></a></li>
+            <li><a class="@Cls(Under("/Admin/System"))" href="/Admin/System" aria-current="@Cur(Under("/Admin/System"))">@Ui.Icon("server")<span>@L["System.Title"]</span></a></li>
+        </ul>
+    </nav>
+}

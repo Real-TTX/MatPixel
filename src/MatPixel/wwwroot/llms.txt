@@ -1,0 +1,20 @@
+# MatPixel
+
+> MatPixel is a self-hosted image editor with layers for the browser: open a photo, paint on layers, change opacity and blend modes, undo every step, export PNG or JPG. Pictures are edited and kept on the person's device; the server never receives them.
+
+Each installation is run by its owner (ASP.NET Core and PostgreSQL in Docker); there is no shared cloud service. The editor needs no account. An account only keeps the person's settings (language, theme) and is what an administrator manages. There is no public API for third parties.
+
+## What a person can do
+
+- Open PNG, JPG, WebP, GIF (first frame), BMP and AVIF files, paste a picture from the clipboard, or start with an empty picture; several pictures can be open at once.
+- Paint and erase with size, hardness and opacity (with the pressure of a pen), pick a colour from the picture.
+- Work with layers: add, duplicate, merge, reorder, hide, rename; opacity and 17 blend modes.
+- Undo and redo every step from a list.
+- Export PNG or JPG.
+- Work offline: the editor is a progressive web app and keeps the open pictures in the browser.
+
+## Links
+
+- [Start page](/)
+- [Editor](/Editor)
+- [Source code](https://github.com/Real-TTX/MatPixel)

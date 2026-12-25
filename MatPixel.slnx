@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MatPixel/MatPixel.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MatPixel.Tests/MatPixel.Tests.csproj" />
+  </Folder>
+</Solution>

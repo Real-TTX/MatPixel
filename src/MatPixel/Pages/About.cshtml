@@ -1,0 +1,42 @@
+@page "/About"
+@model MatPixel.Pages.AboutModel
+@{
+    ViewData["Title"] = L["About.Title"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["About.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+}
+
+<div class="mat-card">
+    <div class="mat-card__body mp-about">
+        <div class="mp-about__head">
+            @Ui.Logo("lg")
+            <div>
+                <h2>@Ui.AppName</h2>
+                <p>@L["About.Tagline"]</p>
+            </div>
+        </div>
+        <dl class="mp-dl">
+            <dt>@L["About.Version"]</dt><dd class="mat-mono">@AppInfo.Version</dd>
+            <dt>@L["About.Channel"]</dt><dd>@L["About.Channel." + Model.Channel]</dd>
+        </dl>
+    </div>
+</div>
+
+<div class="mat-card">
+    <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("sparkles")@L["About.Features"]</h2></div>
+    <div class="mat-card__body">
+        <ul class="mp-kinds">
+            <li>@Ui.Icon("layers")<span><strong>@L["Landing.Layers.Title"]</strong> <span class="mp-muted">@L["Landing.Layers.Text"]</span></span></li>
+            <li>@Ui.Icon("brush")<span><strong>@L["Landing.Brush.Title"]</strong> <span class="mp-muted">@L["Landing.Brush.Text"]</span></span></li>
+            <li>@Ui.Icon("history")<span><strong>@L["Landing.History.Title"]</strong> <span class="mp-muted">@L["Landing.History.Text"]</span></span></li>
+            <li>@Ui.Icon("hard-drive")<span><strong>@L["Landing.Device.Title"]</strong> <span class="mp-muted">@L["Landing.Device.Text"]</span></span></li>
+        </ul>
+    </div>
+</div>
+
+<div class="mat-card">
+    <div class="mat-card__body">
+        <p>@L["About.Family"]</p>
+        <p class="mp-muted">@L["About.Author"]</p>
+    </div>
+</div>

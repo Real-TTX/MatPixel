@@ -1,0 +1,9 @@
+# MatPixel - a self-hosted image editor. Only the start page is of interest to a search engine.
+User-agent: *
+Disallow: /Editor
+Disallow: /api/
+Disallow: /Admin/
+Disallow: /Account/
+Allow: /
+
+# Information for language models: /llms.txt

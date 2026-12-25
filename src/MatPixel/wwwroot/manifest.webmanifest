@@ -1,0 +1,31 @@
+{
+  "id": "/",
+  "name": "MatPixel",
+  "short_name": "MatPixel",
+  "description": "Image editor with layers in the browser. Your pictures stay on your device. Bildeditor mit Ebenen im Browser. Deine Bilder bleiben auf deinem Gerät.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/Editor",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#d9d7d3",
+  "theme_color": "#8f3fbf",
+  "categories": ["graphics", "photo", "productivity"],
+  "prefer_related_applications": false,
+  "icons": [
+    { "src": "/img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/img/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/img/logo/matpixel-mark.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "New picture / Neues Bild", "short_name": "New", "url": "/Editor?new=1", "icons": [{ "src": "/img/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ],
+  "file_handlers": [
+    { "action": "/Editor", "accept": { "image/png": [".png"], "image/jpeg": [".jpg", ".jpeg"], "image/webp": [".webp"], "image/gif": [".gif"], "image/bmp": [".bmp"], "image/avif": [".avif"] } }
+  ],
+  "launch_handler": { "client_mode": ["focus-existing", "auto"] }
+}

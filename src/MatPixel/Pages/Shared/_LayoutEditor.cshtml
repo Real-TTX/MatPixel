@@ -1,0 +1,45 @@
+@inject Assets Toolkit
+@inject CurrentUser Me
+@{
+    // The editor: the whole window, no menu (the editor is the special UI of this app), the toolkit's tokens, buttons, dialogs and toasts inside it. It works
+    // without an account, so everything about the person is optional here. data-theme-color="own": ui/theme.js keeps the colour of the status bar.
+    var user = Me.Snapshot;
+    var title = ViewData["Title"] as string ?? Ui.AppName;
+    var themeAttr = user?.Theme is "light" or "dark" ? $" data-theme=\"{user.Theme}\"" : string.Empty;
+}
+<!DOCTYPE html>
+<html @ClientTexts.RootAttributes() data-app="@Ui.AppId" data-look="airy" data-theme-color="own" data-scheme="@(user?.Scheme ?? "standard")"@Html.Raw(themeAttr)>
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#d9d7d3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141413" media="(prefers-color-scheme: dark)" />
+    <meta name="robots" content="noindex" />
+    <title>@title</title>
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="~/img/favicon-32.png" />
+    <link rel="manifest" href="~/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="~/img/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="@Ui.AppName" />
+    <script src="~/matui/matui.boot.js" asp-append-version="true"></script>
+    <link rel="stylesheet" href="~/matui/matui.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/editor.css" asp-append-version="true" />
+</head>
+<body class="mp-editor-body">
+    @Html.Raw(Toolkit.Sprite)
+    @RenderBody()
+
+    @* the anti-forgery token of the page: the forms the scripts make send it *@
+    <form hidden data-page-token>@Html.AntiForgeryToken()</form>
+
+    @ClientTexts.Script()
+    <script src="~/matui/matui.js" asp-append-version="true"></script>
+    <script src="~/js/pwa.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

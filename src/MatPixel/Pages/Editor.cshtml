@@ -1,0 +1,15 @@
+@page "/Editor"
+@model MatPixel.Pages.EditorModel
+@{
+    Layout = "_LayoutEditor";
+    ViewData["Title"] = Ui.AppName;
+}
+@* The scripts build the window (wwwroot/js/pixel/editor.js); this page only gives them the place, the settings and the texts. *@
+<main id="mp-editor" class="mp-ed" aria-label="@Ui.AppName">
+    <noscript><p class="mp-ed__plain">@L["Editor.NoScript"]</p></noscript>
+</main>
+<script type="application/json" id="mp-config">@Html.Raw(Model.ConfigJson)</script>
+
+@section Scripts {
+    <script type="module" src="~/js/pixel/editor.js"></script>
+}

@@ -1,0 +1,12 @@
+{
+  "About.Title": { "en": "About MatPixel", "de": "Über MatPixel" },
+  "About.Tagline": { "en": "An image editor with layers, in the browser and on your own server.", "de": "Ein Bildeditor mit Ebenen, im Browser und auf deinem eigenen Server." },
+  "About.Version": { "en": "Version", "de": "Version" },
+  "About.Channel": { "en": "Build", "de": "Build" },
+  "About.Channel.Release": { "en": "Release", "de": "Release" },
+  "About.Channel.Nightly": { "en": "Development (nightly)", "de": "Entwicklung (nightly)" },
+  "About.Channel.Local": { "en": "Local build", "de": "Lokaler Build" },
+  "About.Features": { "en": "What MatPixel does", "de": "Was MatPixel kann" },
+  "About.Family": { "en": "Part of the Mat family of apps. Sign-in through MatIdentity is possible; MatPixel works without it, too.", "de": "Teil der Mat-App-Familie. Die Anmeldung über MatIdentity ist möglich; MatPixel funktioniert auch ohne." },
+  "About.Author": { "en": "Made by Matthias Schmoldt.", "de": "Entwickelt von Matthias Schmoldt." }
+}

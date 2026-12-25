@@ -1,0 +1,34 @@
+@page "/Admin/System"
+@model MatPixel.Pages.Admin.SystemModel
+@{
+    ViewData["Title"] = L["System.Title"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["Admin.Title"].Value, null), (L["System.Title"].Value, null) };
+}
+
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-7 mp-stack">
+        <form class="mat-form" method="post" novalidate>
+            <partial name="_FormSummary" model="ViewData.ModelState" />
+            <div class="mat-card">
+                <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("settings")@L["System.Settings"]</h2></div>
+                <div class="mat-card__body mat-form">
+                    <mp-field name="RegistrationOpen" kind="switch" label="@L["System.RegistrationOpen"]" value="@Model.RegistrationOpen.ToString()" hint="@L["System.RegistrationOpen.Hint"]" />
+                </div>
+            </div>
+            <mp-buttons save="@L["Common.Save"]" back="/Editor" />
+        </form>
+    </div>
+    <div class="mat-col-12 mat-col-lg-5">
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("info")@L["System.About"]</h2></div>
+            <div class="mat-card__body">
+                <dl class="mp-dl">
+                    <dt>@L["System.Version"]</dt><dd class="mat-mono">@AppInfo.Version</dd>
+                    <dt>@L["System.Database"]</dt><dd class="mat-mono">@Model.Database</dd>
+                    <dt>@L["Users.Title"]</dt><dd>@Model.Counts.Users</dd>
+                    <dt>@L["System.ActiveLast7Days"]</dt><dd>@Model.Counts.ActiveLast7Days</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+</div>
