@@ -64,7 +64,7 @@ export function picturesBar(app) {
     const canvas = el('canvas', { width: 1, height: 1, 'aria-hidden': 'true' });
     const button = el('button.mp-picture__open', { onclick: () => app.select(picture), onauxclick: e => { if (e.button === 1) { closePicture(app, picture); } } }, canvas);
     const close = el('button.mp-picture__close', { onclick: () => closePicture(app, picture) }, icon('x'));
-    return { node: el('div.mp-picture', {}, button, close), button, close, canvas };
+    return { node: el('div.mp-picture', {}, button, close), button, close, canvas, drawn: null };
   }
 
   function show() {
@@ -83,16 +83,23 @@ export function picturesBar(app) {
     node.hidden = !app.pictures.length;
   }
 
-  // the small picture of what is shown follows a moment later
+  // The small picture of what is shown follows a moment later; the others need one only when they have none yet (drafts.js brings theirs along).
   const draw = later(500, async () => {
-    const { doc, picture, engine } = app;
-    if (!doc || engine.gpu.lost) { return; }
-    if (engine.stroke) { draw(); return; }
-    await engine.prepare(doc);
-    const small = await engine.small(doc, doc.layers, 144);
-    if (small && app.doc === doc && tiles.has(picture)) { paintSmall(tiles.get(picture).canvas, small); }
+    const { engine } = app;
+    for (const picture of [...app.pictures]) {
+      const { doc } = picture.history, tile = tiles.get(picture);
+      if (!tile || tile.drawn === doc || (picture !== app.picture && picture.small)) { if (tile && !tile.drawn) { paintSmall(tile.canvas, picture.small); tile.drawn = doc; } continue; }
+      if (engine.gpu.lost) { return; }
+      if (engine.stroke) { draw(); return; }
+      await engine.prepare(doc);
+      const small = await engine.small(doc, doc.layers, 144);
+      if (!small || picture.history.doc !== doc) { continue; }
+      picture.small = small;
+      paintSmall(tile.canvas, small);
+      tile.drawn = doc;
+    }
   });
-  app.on('pictures', show);
+  app.on('pictures', () => { show(); draw(); });
   app.on('document', draw);
   show();
   return node;

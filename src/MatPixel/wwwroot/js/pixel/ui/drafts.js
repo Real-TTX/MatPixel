@@ -1,5 +1,5 @@
 /* The open pictures live in the browser (IndexedDB): a reload, a crash or a closed window loses nothing. Kept is what is shown, not the history.
-   pictures  { id, name, width, height, active, layers: [{ …, tiles: [[key, colour | null, name of the tile | null]] }], view, exported, order }
+   pictures  { id, name, width, height, active, layers: [{ …, tiles: [[key, colour | null, name of the tile | null]] }], view, exported, small, order }
    tiles     "<picture>/<number>" → the packed bytes of a snapshot. A snapshot never changes, so each one is written once.
    Two windows of the editor do not get into each other's way: a picture belongs to the window that holds its lock, another one leaves it alone. */
 import { pack } from '../core/io.js';
@@ -81,7 +81,7 @@ export class Drafts {
         return [key, names.get(name)];
       }))
     }));
-    const picture = { id: record.id, name: record.name, view: record.view, exported: record.exported ? 0 : -1, history: new History({ width, height, layers, active: record.active }, { text: t('Js.Step.Kept'), icon: 'history' }) };
+    const picture = { id: record.id, name: record.name, view: record.view, exported: record.exported ? 0 : -1, small: record.small, history: new History({ width, height, layers, active: record.active }, { text: t('Js.Step.Kept'), icon: 'history' }) };
     this.kept.set(picture, this.entry(picture, release, names));
     return picture;
   }
@@ -130,7 +130,7 @@ export class Drafts {
       const tx = db.transaction(['pictures', 'tiles'], 'readwrite');
       tx.objectStore('pictures').put({
         id: picture.id, name: picture.name, width: doc.width, height: doc.height, active: doc.active, order: app.pictures.indexOf(picture), shown: Date.now(),
-        view: picture.fitted ? null : app.picture === picture ? app.engine.view : picture.view, exported: picture.exported === revision,
+        view: picture.fitted ? null : app.picture === picture ? app.engine.view : picture.view, exported: picture.exported === revision, small: picture.small,
         layers: doc.layers.map(l => ({ id: l.id, name: l.name, visible: l.visible, opacity: l.opacity, blend: l.blend, tiles: [...l.tiles].map(([key, s]) => [key, s.solid, s.solid === null ? s.stored : null]) }))
       });
       // what only the history has goes; it is written again if somebody goes back to it

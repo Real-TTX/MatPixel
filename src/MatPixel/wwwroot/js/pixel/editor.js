@@ -33,16 +33,21 @@ function start() {
   window.matpixel = app;     // for the checks (tests/e2e) and the desktop app
   app.waiting = true;
 
+  const wide = matchMedia('(min-width: 1100px)'), phone = matchMedia('(max-width: 759px)');
+
   // ---- the parts --------------------------------------------------------------------------------------------------------------
 
   const sheets = {
     current: null,
     open(name) { this.current = name; this.show(); },
-    close() { this.current = null; this.show(); },
+    /** stay: the picture keeps its place, because a finger is about to paint on it. */
+    close(stay = false) { if (this.current) { this.current = null; this.show(stay); } },
     toggle(name) { this.current = this.current === name ? null : name; this.show(); },
-    show() {
+    show(stay = false) {
       side.dataset.sheet = this.current || '';
       for (const b of root.querySelectorAll('[data-sheet]:not(.mp-side)')) { b.setAttribute('aria-expanded', String(b.dataset.sheet === this.current)); }
+      // on a phone a sheet covers half of the picture: it moves into the part above
+      if (!stay && phone.matches && app.picture?.fitted) { app.fit(); }
     }
   };
   const side = el('div.mp-side', {}, colourPanel(app, state), layersPanel(app));
@@ -67,7 +72,6 @@ function start() {
   // ---- the place for the picture ----------------------------------------------------------------------------------------------
 
   const shown = node => node.offsetWidth > 0 && node.offsetHeight > 0;
-  const wide = matchMedia('(min-width: 1100px)'), phone = matchMedia('(max-width: 759px)');
   const floats = () => app.floating && !phone.matches;
   /** What of the canvas is free. The bars at the edges leave it alone; the floating ones cover its rim. */
   app.free = () => {
@@ -79,6 +83,7 @@ function start() {
       if (shown(tools)) { left = at(tools).right - r.left + 16; }
       if (wide.matches && shown(side)) { right = at(side).left - r.left - 16; }
     }
+    if (app.panels && phone.matches && shown(side)) { bottom = side.getBoundingClientRect().top - r.top - gap; }
     const z = canvas.width / r.width;
     return { x: left * z, y: top * z, w: Math.max(40, right - left) * z, h: Math.max(40, bottom - top) * z };
   };
@@ -111,7 +116,7 @@ function start() {
 
   // a click with the mouse leaves the focus on the canvas, so that Space and the letters mean the picture
   root.addEventListener('click', e => { if (e.detail > 0 && e.target.closest('.mp-bar button, .mp-side button') && !document.querySelector('.mp-menu, dialog[open]')) { canvas.focus({ preventScroll: true }); } });
-  canvas.addEventListener('pointerdown', () => { if (!wide.matches) { sheets.close(); } });
+  canvas.addEventListener('pointerdown', () => { if (!wide.matches) { sheets.close(true); } });
 
   // ---- files from outside: dropped, pasted, opened with the app ------------------------------------------------------------------------
 
