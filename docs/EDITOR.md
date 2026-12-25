@@ -51,7 +51,8 @@ drawing, and baked into new snapshots at the end. The step in the history is the
 | `colour.js`, `layers.js` | the panels: wheel, hex, colours of the picture; layers and history |
 | `menu.js`, `dialogs.js`, `dom.js`, `theme.js`, `texts.js` | the menu, the dialogs (on MatUi), small helpers, light and dark |
 | `pointer.js`, `keys.js` | mouse, pen, fingers; the keyboard |
-| `drafts.js` | the open pictures in the browser (IndexedDB `matpixel`): written 0.9 s after a change, back after a reload or a crash. A picture belongs to the window that holds its Web Lock |
+| `drafts.js` | the open pictures in the browser (IndexedDB `matpixel`): written 0.9 s after a change, back after a reload or a crash. A picture belongs to one window |
+| `claims.js` | which window has which picture: Web Locks, and over plain HTTP, where they do not exist, the windows ask each other (`BroadcastChannel`). A window that was asleep and lost its picture goes on with a copy |
 
 ## The window
 

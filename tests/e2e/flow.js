@@ -249,7 +249,8 @@ const parts = {
     if (await page.locator('dialog[open]').count()) { await page.locator('dialog[open] .mat-btn--primary, dialog[open] .mat-btn--danger').first().click(); }
     await page.waitForFunction(() => matpixel.pictures.length === 1); await page.waitForTimeout(400);
     await page.reload(); await ready(page); await idle(page); c.equal((await state(page)).open, 1, 'a closed picture does not come back');
-    // no network: the page, the modules and the pictures come from the browser
+    // no network: the page, the modules and the pictures come from the browser (which keeps them only with HTTPS or on this computer)
+    if (!await page.evaluate(() => isSecureContext)) { return; }
     await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForTimeout(1200);
     await page.context().setOffline(true); await page.reload(); await ready(page).catch(() => {});
     c.ok(await page.evaluate(() => window.matpixel?.doc?.layers.length === 3), 'without a network the editor opens with the picture');

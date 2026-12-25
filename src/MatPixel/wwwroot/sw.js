@@ -29,6 +29,7 @@ const SHELL = ['/offline.html', '/js/offline.js', '/matui/matui.css', '/matui/ma
   '/js/pixel/editor.js',
   '/js/pixel/ui/app.js',
   '/js/pixel/ui/bars.js',
+  '/js/pixel/ui/claims.js',
   '/js/pixel/ui/colour.js',
   '/js/pixel/ui/commands.js',
   '/js/pixel/ui/dialogs.js',

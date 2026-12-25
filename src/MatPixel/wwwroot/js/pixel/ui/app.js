@@ -12,7 +12,7 @@ import { t } from './texts.js';
 import { later } from './dom.js';
 
 const KEEP = 'mp-tools', LAYOUT = 'mp-layout';
-const newId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
+export const newId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
 export const TOOLS = ['brush', 'eraser', 'pipette', 'hand'];

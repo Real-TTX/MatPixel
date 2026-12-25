@@ -1,13 +1,15 @@
 /* The open pictures live in the browser (IndexedDB): a reload, a crash or a closed window loses nothing. Kept is what is shown, not the history.
    pictures  { id, name, width, height, active, layers: [{ …, tiles: [[key, colour | null, name of the tile | null]] }], view, exported, small, order }
    tiles     "<picture>/<number>" → the packed bytes of a snapshot. A snapshot never changes, so each one is written once.
-   Two windows of the editor do not get into each other's way: a picture belongs to the window that holds its lock, another one leaves it alone. */
+   Two windows of the editor do not get into each other's way: a picture belongs to one of them (claims.js), another one leaves it alone. */
 import { pack } from '../core/io.js';
 import { History } from '../core/history.js';
 import { Snapshot } from '../core/snapshot.js';
 import { snapshots } from '../core/document.js';
 import { tileRect } from '../core/tiles.js';
 import { isMode } from '../core/blend.js';
+import { newId } from './app.js';
+import { Claims } from './claims.js';
 import { later } from './dom.js';
 import { t } from './texts.js';
 
@@ -22,18 +24,11 @@ async function openStore() {
   return done(request);
 }
 
-/** Takes the picture for this window: a function that gives it back, or null when another window has it. */
-function claim(id) {
-  if (!navigator.locks) { return Promise.resolve(() => {}); }
-  return new Promise(resolve => {
-    navigator.locks.request(`mp-picture-${id}`, { ifAvailable: true }, lock => (lock ? new Promise(release => resolve(release)) : resolve(null))).catch(() => resolve(() => {}));
-  });
-}
-
 export class Drafts {
   constructor(app) {
     this.app = app;
     this.db = null;
+    this.claims = new Claims();
     this.kept = new Map();     // picture → { release, names: Map(name of a tile → snapshot), next, timer }
     this.running = Promise.resolve();
     this.open = 0;             // pictures with something that is not written yet
@@ -50,8 +45,9 @@ export class Drafts {
     try { this.db = await openStore(); } catch (e) { console.warn('drafts', e); this.state('off'); return; }
     const records = (await done(this.db.transaction('pictures').objectStore('pictures').getAll())).sort((a, b) => a.order - b.order);
     let last = null;
-    for (const record of records) {
-      const release = await claim(record.id);
+    const releases = await Promise.all(records.map(r => this.claim(r.id)));
+    for (const [i, record] of records.entries()) {
+      const release = releases[i];
       if (!release) { continue; }
       try {
         const picture = await this.read(record, release);
@@ -60,6 +56,20 @@ export class Drafts {
       } catch (e) { console.warn('drafts', record.id, e); release(); }
     }
     if (last && !this.app.picture) { await this.app.select(last.picture); this.state('saved'); }
+  }
+
+  claim(id) { return this.claims.take(id, () => this.lost(id)); }
+
+  /** Another window took a picture because this one was asleep: here it goes on as a picture of its own. */
+  lost(id) {
+    const picture = [...this.kept.keys()].find(p => p.id === id);
+    if (!picture) { return; }
+    const entry = this.kept.get(picture);
+    entry.save.cancel();
+    for (const s of entry.names.values()) { s.stored = null; }
+    this.kept.delete(picture);
+    picture.id = newId();
+    this.soon(picture);
   }
 
   async read(record, release) {
@@ -96,7 +106,7 @@ export class Drafts {
     if (!this.kept.has(picture)) {
       const entry = this.entry(picture, null);
       this.kept.set(picture, entry);
-      claim(picture.id).then(release => { if (picture.closed) { release?.(); } else { entry.release = release; } });
+      this.claim(picture.id).then(release => { if (picture.closed) { release?.(); } else { entry.release = release; } });
     }
     const entry = this.kept.get(picture);
     entry.dirty = true;
@@ -106,27 +116,31 @@ export class Drafts {
 
   async write(picture) {
     const entry = this.kept.get(picture), { db, app } = this;
-    if (!entry || picture.closed) { return; }
+    const over = () => picture.closed || this.kept.get(picture) !== entry;
+    if (!entry || over()) { return; }
     entry.dirty = false;
     const { doc, revision } = picture.history;
     try {
       const used = new Set();
       for (const s of new Set(snapshots(doc))) {
         // pixels that are still on their way from the graphics card come by themselves; asking for them now would stop a stroke
-        while (s.pending && !picture.closed) { await wait(30); }
-        if (picture.closed) { return; }
+        while (s.pending && !over()) { await wait(30); }
+        if (over()) { return; }
         if (s.solid !== null) { continue; }
         if (!s.stored) {
-          const bytes = await pack(await s.read()), name = `${picture.id}/${entry.next++}`;
+          const bytes = await pack(await s.read());
+          if (over()) { return; }
+          const name = `${picture.id}/${entry.next++}`;
           const tx = db.transaction('tiles', 'readwrite');
           tx.objectStore('tiles').put(bytes, name);
           await finished(tx);
+          if (over()) { return; }
           s.stored = name;
           entry.names.set(name, s);
         }
         used.add(s.stored);
       }
-      if (picture.closed) { return; }
+      if (over()) { return; }
       const tx = db.transaction(['pictures', 'tiles'], 'readwrite');
       tx.objectStore('pictures').put({
         id: picture.id, name: picture.name, width: doc.width, height: doc.height, active: doc.active, order: app.pictures.indexOf(picture), shown: Date.now(),
