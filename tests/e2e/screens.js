@@ -60,8 +60,10 @@ async function decorate() {
   const url = `${base}/Editor`, settled = async page => { await page.waitForFunction(() => matpixel.doc && !matpixel.busy && matpixel.saving === 'saved', null, { timeout: 60000 }); await page.waitForTimeout(900); };
   const load = async (page, names) => { for (const n of names) { const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.evaluate(() => { document.querySelector('.mp-greeting .mat-btn--primary').click(); })]); await chooser.setFiles(photo(n)); await page.waitForFunction(k => matpixel.picture?.name === k && !matpixel.busy, n); } };
   const all = [];
+  // files come through the plain dialog, the one a test can answer
+  const start = async options => { const opened = await open(browser, null, options); await opened.page.addInitScript(() => { delete window.showOpenFilePicker; delete window.showSaveFilePicker; }); await opened.page.goto(url); await opened.page.waitForSelector('#mp-editor[data-ready]'); return opened; };
 
-  const { context, page, problems } = await open(browser, url);
+  const { context, page, problems } = await start();
   /** A picture of the window as webp (the browser makes it: no further package). */
   const shot = async (name, p = page, file = path.join(out, `${name}.webp`)) => {
     const png = (await p.screenshot({ caret: 'initial' })).toString('base64');
@@ -74,7 +76,6 @@ async function decorate() {
     }, png);
     fs.writeFileSync(file, Buffer.from(webp, 'base64'));
   };
-  await page.waitForSelector('#mp-editor[data-ready]');
   await shot('start');
   await load(page, ['Strand', 'Kanu', 'Mops']);
   await page.evaluate(decorate); await settled(page);
@@ -102,8 +103,8 @@ async function decorate() {
   await shot('export');
   all.push(...problems); await context.close();
 
-  const phone = await open(browser, url, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
-  await phone.page.waitForSelector('#mp-editor[data-ready]'); await load(phone.page, ['Mops']);
+  const phone = await start({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  await load(phone.page, ['Mops']);
   await phone.page.evaluate(decorate); await settled(phone.page);
   await shot('phone', phone.page);
   await phone.page.tap('.mp-bar--tools [data-sheet=layers]'); await phone.page.waitForTimeout(500);

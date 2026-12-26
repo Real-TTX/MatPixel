@@ -33,10 +33,12 @@ Stack: ASP.NET Core on **.NET 10**, C#, **Razor Pages**, EF Core + **PostgreSQL*
   - `node tests/e2e/gpu-layers.js <address>`: the same for groups, masks, adjustments, effects, filters, warping.
   - `node tests/e2e/flow.js <address> [--gpu] [--out <folder>] [part …]`: the way through the editor in parts (start, paint, layers, selection, move, text, shapes, adjust, masks, sizes, save, stamp, formats, handles, colours, photo,
     files, floating, phone); no account, any database. `handles` needs a browser with a folder of its own (`launchKeeping`): a private context of Chromium crashes when it reads a stored file handle.
+    With `http://plain.test:<port>` the page is one without HTTPS (no service worker, no locks, no clipboard).
   - `node tests/e2e/host.js <address>`: the editor inside an app (`docs/HOST.md`), with a small host in Node.
   - `node tests/e2e/speed.js <address> [layers …]`: whole frames with 24 MP; the goal is 95 % below 16.7 ms (docs/PLAN.md, section 3). `speed-page.js` is the function itself, for a WebView2 or WKWebView.
     Eight layers need about 2.5 GB of free memory.
   - `node tests/e2e/screens.js <address>`: the pictures of the README and of the start page (`docs/images`, `wwwroot/img/landing-editor.webp`). Look at every picture before committing it.
+  - All of it (without `speed.js` and `screens.js`) runs on GitHub (`.github/workflows/browser.yml`); there Krita and GIMP also open what the editor saved (`tests/e2e/others.sh`).
 - **Run:** `./scripts/redeploy.ps1` rebuilds the container (`-Clean` for empty volumes). Without Docker: `dotnet run --project src/MatPixel --no-launch-profile` with `ConnectionStrings__Default`, `DataDirectory`
   and `ASPNETCORE_URLS` (static files come from the source then; Razor, C# and the texts need a restart).
 - **Test account (always):** `admin@example.com` / `Start12345`, the first account of a fresh stack.

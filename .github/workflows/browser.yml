@@ -26,6 +26,7 @@ jobs:
           - { name: tools, run: 'node tests/e2e/flow.js $A --out shots start paint layers selection move text shapes adjust masks sizes stamp' }
           - { name: photo, run: 'node tests/e2e/flow.js $A --out shots photo' }
           - { name: files, run: 'node tests/e2e/flow.js $A --out shots save formats handles colours files floating phone; node tests/e2e/host.js $A' }
+          - { name: plain http, run: 'node tests/e2e/flow.js http://plain.test:7111 start paint layers selection save formats handles files phone' }
     name: ${{ matrix.name }}
     services:
       postgres:

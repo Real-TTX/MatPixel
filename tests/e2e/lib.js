@@ -15,10 +15,11 @@ function shell() {
   throw new Error(`No headless shell in ${base}: npx playwright-core install chromium-headless-shell`);
 }
 
-/** gpu: true = the real graphics card (measurements), false = the software one (the same everywhere). */
+/** gpu: true = the real graphics card (measurements), false = the software one (the same everywhere). http://plain.test is this computer without what a browser only allows over HTTPS
+    and on localhost (service worker, locks, the clipboard): how somebody opens a server at home. */
 const flags = gpu => ({
   executablePath: shell(),
-  args: gpu ? ['--use-angle=' + (process.platform === 'win32' ? 'd3d11' : process.platform === 'darwin' ? 'metal' : 'gl'), '--ignore-gpu-blocklist', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+  args: ['--host-resolver-rules=MAP plain.test 127.0.0.1', ...(gpu ? ['--use-angle=' + (process.platform === 'win32' ? 'd3d11' : process.platform === 'darwin' ? 'metal' : 'gl'), '--ignore-gpu-blocklist', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])]
 });
 const launch = ({ gpu = false } = {}) => chromium.launch(flags(gpu));
 /** A browser that keeps what it stores in a folder. The other one is like a private window, and that crashes as soon as it reads a file handle back from its storage (Chromium). */
