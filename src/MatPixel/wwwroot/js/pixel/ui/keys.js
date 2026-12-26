@@ -25,8 +25,8 @@ export function startKeys(app, state) {
     if (id === 'apply' && e.target.closest('button, a, input, summary')) { return; }
     // Tab moves the focus for whoever works with the keyboard; for a hand on the mouse it hides the panels
     if (id === 'panels' && app.panels && !state.pointer) { return; }
-    // the browser brings what is on the clipboard with an event of its own (editor.js)
-    if (COMMANDS[id].native) { return; }
+    // the browser brings what is on the clipboard with an event of its own (editor.js); an app around the editor is asked for it, and its menu must not paste a second time
+    if (COMMANDS[id].native && !app.host) { return; }
     e.preventDefault();
     if ((e.repeat && !COMMANDS[id].repeat) || state.acting) { return; }
     run(app, id, e.key);
