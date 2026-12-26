@@ -33,7 +33,7 @@
 /* ---- My pictures ---------------------------------------------------------------------------------------------------- */
 /* what is transparent shows as a chequer, like in the editor */
 .mp-checker { background: repeating-conic-gradient(var(--mat-surface-3) 0 25%, var(--mat-surface) 0 50%) 0 0 / 16px 16px; }
-.mat-tile__media.mp-checker img { object-fit: contain; }
+.mat-tile__media.mp-checker img { object-fit: cover; }
 .mp-tile-link { width: 12px; height: 12px; margin-right: 4px; vertical-align: -1px; color: var(--mat-accent-text); }
 .mp-space { margin-left: auto; align-self: center; color: var(--mat-text-muted); font-size: var(--mat-fs-sm); }
 .mp-kept { display: grid; place-items: center; min-height: 160px; border-radius: var(--mat-radius-lg) var(--mat-radius-lg) 0 0; overflow: hidden; }

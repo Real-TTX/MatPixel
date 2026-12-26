@@ -367,8 +367,8 @@
 .mp-file { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 2px; padding: 6px; border: 1px solid transparent; border-radius: 12px; background: none; color: inherit; font: inherit; font-size: var(--mat-fs-sm); text-align: start; cursor: pointer; }
 .mp-file:hover { background: var(--mat-surface-2); }
 .mp-file:focus-visible { outline: 2px solid var(--mat-accent); outline-offset: -1px; }
-.mp-file__face { display: grid; place-items: center; aspect-ratio: 4 / 3; margin-bottom: 4px; border-radius: 8px; overflow: hidden; background: repeating-conic-gradient(var(--mat-surface-3) 0 25%, var(--mat-surface) 0 50%) 0 0 / 14px 14px; color: var(--mat-text-muted); }
-.mp-file__face img { width: 100%; height: 100%; object-fit: contain; }
+.mp-file__face { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; margin-bottom: 4px; border-radius: 8px; overflow: hidden; background: repeating-conic-gradient(var(--mat-surface-3) 0 25%, var(--mat-surface) 0 50%) 0 0 / 14px 14px; color: var(--mat-text-muted); }
+.mp-file__face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .mp-file__face .mat-icon { font-size: 2rem; }
 .mp-file--folder .mp-file__face, .mp-file__face:has(> .mat-icon) { background: var(--mat-surface-3); }
 .mp-file--folder .mp-file__face { color: var(--mat-accent-text); }

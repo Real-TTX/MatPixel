@@ -40,7 +40,8 @@ Stack: ASP.NET Core on **.NET 10**, C#, **Razor Pages**, EF Core + **PostgreSQL*
   - `node tests/e2e/photo.js <address of MatPhoto> <folder of its library>`: the real pair, by hand: a photo of a running MatPhoto and its copy back into the album.
   - `node tests/e2e/speed.js <address> [layers …]`: whole frames with 24 MP; the goal is 95 % below 16.7 ms (docs/PLAN.md, section 3). `speed-page.js` is the function itself, for a WebView2 or WKWebView.
     Eight layers need about 2.5 GB of free memory.
-  - `node tests/e2e/screens.js <address>`: the pictures of the README and of the start page (`docs/images`, `wwwroot/img/landing-editor.webp`). Look at every picture before committing it.
+  - `node tests/e2e/screens.js <address>`: the pictures of the README and of the start page (`docs/images`, `wwwroot/img/landing-editor.webp`), `screens-account.js` those with an account, against an empty server of its own.
+    Look at every picture before committing it.
   - All of it (without `speed.js` and `screens.js`) runs on GitHub (`.github/workflows/browser.yml`); there Krita and GIMP also open what the editor saved (`tests/e2e/others.sh`).
 - **Run:** `./scripts/redeploy.ps1` rebuilds the container (`-Clean` for empty volumes). Without Docker: `dotnet run --project src/MatPixel --no-launch-profile` with `ConnectionStrings__Default`, `DataDirectory`
   and `ASPNETCORE_URLS` (static files come from the source then; Razor, C# and the texts need a restart).

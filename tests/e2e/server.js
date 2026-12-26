@@ -93,7 +93,7 @@ const PERSON = { email: 'admin@example.com', password: 'Start12345' };
     // ---- the same settings everywhere -----------------------------------------------------------------------------------------------------
     const size = 30 + Date.now() % 60;
     await a.page.evaluate(s => { matpixel.setTool('brush'); matpixel.setSetting('size', s); }, size);
-    await a.page.waitForFunction(() => { const s = JSON.parse(localStorage.getItem('mp-sync') || '{}'); return s.stamp && !s.dirty; }, null, { timeout: 15000 });
+    await a.page.waitForFunction(async s => (await matpixel.service.json('settings')).value?.tools.brush.size === s, size, { timeout: 15000, polling: 300 });
     await b.page.reload(); await b.ready(); await b.page.waitForFunction(s => matpixel.tools.brush.size === s, size); c.ok(true, 'the brush is the same on the other computer');
 
     // ---- the photo of another app -----------------------------------------------------------------------------------------------------------

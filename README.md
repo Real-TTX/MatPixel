@@ -74,11 +74,19 @@ Ein App-Container und PostgreSQL. Port **7101**.
 |---|---|
 | ![Der leere Editor: Bild öffnen oder neues Bild](docs/images/start.webp) | ![Der Dialog zum Exportieren als PNG oder JPG](docs/images/export.webp) |
 
+| Meine Bilder | Öffnen, was auf dem Server liegt |
+|---|---|
+| ![Die Bilder eines Kontos mit Vorschau, Suche und Speicherplatz](docs/images/pictures.webp) | ![Der Dialog zum Öffnen mit Meine Bilder und Dieses Gerät](docs/images/open.webp) |
+
+| Link zum Ansehen | |
+|---|---|
+| ![Die Seite, die sieht, wer den Link hat](docs/images/link.webp) | |
+
 | Smartphone | Ebenen am Smartphone |
 |---|---|
 | <img src="docs/images/phone.webp" width="240" alt="Der Editor auf dem Smartphone"> | <img src="docs/images/phone-layers.webp" width="240" alt="Die Ebenen als Blatt von unten"> |
 
-Die Bilder macht `tests/e2e/screens.js` mit dem echten Editor. Die Fotos darin stammen von Unsplash ([Herkunft](tests/e2e/fixtures/README.md)).
+Die Bilder machen `tests/e2e/screens.js` und `screens-account.js` mit dem echten Editor. Die Fotos darin stammen von Unsplash ([Herkunft](tests/e2e/fixtures/README.md)).
 
 ## Installation
 
