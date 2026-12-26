@@ -184,7 +184,8 @@ const parts = {
     const from = await page.locator('.mp-layer').nth(1).boundingBox(), to = await page.locator('.mp-layer').first().boundingBox();
     await page.mouse.move(from.x + 80, from.y + 20); await page.mouse.down(); await page.mouse.move(from.x + 80, from.y + 8, { steps: 3 }); await page.mouse.move(to.x + 80, to.y + 4, { steps: 5 }); await page.mouse.up();
     c.equal((await state(page)).layers, ['Hintergrund', 'Ebene 2', 'Ebene 3'], 'the mouse moves it back');
-    await page.locator('.mp-layer__main').first().dblclick(); await page.locator('dialog[open] input').fill('Rot'); await page.keyboard.press('Enter'); await page.waitForTimeout(150);
+    await page.locator('.mp-layer__main').first().dblclick(); await page.locator('dialog[open] input').fill('Rot'); await page.keyboard.press('Enter');
+    await page.waitForFunction(() => matpixel.doc.layers.some(l => l.name === 'Rot'), null, { timeout: 5000 }).catch(() => {});
     c.equal((await state(page)).layers[2], 'Rot', 'a double click renames');
     await page.locator('.mp-layer__main').first().click(); await page.selectOption('.mp-layer-settings select', 'normal');
     await page.keyboard.press('Control+Shift+D'); c.equal((await state(page)).layers.at(-1), 'Rot Kopie', 'duplicate');
