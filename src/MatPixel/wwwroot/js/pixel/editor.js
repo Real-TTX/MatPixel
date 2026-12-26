@@ -60,11 +60,11 @@ function start() {
   /** Colour and layers on a narrow window, one at a time. */
   const sheets = {
     current: null,
-    get areUsed() { return !wide.matches; },
-    open(name) { this.current = name; this.show(); },
+    get areUsed() { return !!side && !wide.matches; },
+    open(name) { if (side) { this.current = name; this.show(); } },
     /** stay: the picture keeps its place, because a finger is about to paint on it. */
     close(stay = false) { if (this.current) { this.current = null; this.show(stay); } },
-    toggle(name) { this.current = this.current === name ? null : name; this.show(); },
+    toggle(name) { if (this.current === name) { this.close(); } else { this.open(name); } },
     show(stay = false) {
       side.dataset.sheet = this.current || '';
       for (const b of root.querySelectorAll('[data-sheet]:not(.mp-side)')) { b.setAttribute('aria-expanded', String(b.dataset.sheet === this.current)); }
@@ -73,19 +73,21 @@ function start() {
       app.emit('sheet');
     }
   };
-  const side = el('div.mp-side', {}, colourPanel(app, state), layersPanel(app));
+  // the app around the editor may draw the column itself, as it does the header and the tools
+  const side = ['head', 'tools', 'side'].every(part => app.host?.draws(part)) ? null : el('div.mp-side', {}, colourPanel(app, state), layersPanel(app));
   let tool = null;
   const overlay = new Overlay(app, canvas, o => tool[app.tool].paint?.(o));
   tool = makeTools(app, state, { redraw: () => overlay.draw(), overlay, stage });
-  // the app around the editor may draw the header and the tools itself; without a header only the row of the options is left for undo and the zoom
+  // without a header only the row of the options is left for undo and the zoom
   const native = app.host?.draws('head') ? new Native(app, state, sheets) : null, head = native ? [] : [fileBar(app), picturesBar(app), zoomBar(app), outBar(app, sheets)];
   const [tools, options] = native?.tools ? [] : [toolBar(app, state, sheets), optionsBar(app, state)];
   if (native) { root.classList.add('is-headless'); options?.append(barEnd(app, sheets)); }
   root.classList.toggle('is-toolless', !tools);
+  root.classList.toggle('is-sideless', !side);
   wide.addEventListener('change', () => app.emit('sheet'));
   const back = el('button.mat-btn.mat-btn--secondary.mp-back', { hidden: true, onclick: () => app.setPanels(true) }, icon('eye'), t('Js.Panels.Show'));
   const drop = el('div.mp-drop', { hidden: true, 'aria-hidden': 'true' }, el('div.mp-drop__zone', { 'data-drop': 'open' }, icon('folder-open'), el('span', {}, t('Js.Drop.Open'))), el('div.mp-drop__zone', { 'data-drop': 'layer' }, icon('image-plus'), el('span', {}, t('Js.Drop.Layer'))));
-  root.append(greeting(app), native ? '' : el('header.mp-head', {}, head), ...[options, tools].filter(Boolean), side, back, drop);
+  root.append(greeting(app), native ? '' : el('header.mp-head', {}, head), ...[options, tools, side].filter(Boolean), back, drop);
   stage.append(contextBar(app, state));
   startCards(app, stage);
   startPointer(app, canvas, state, tool);
@@ -221,6 +223,12 @@ function start() {
       set: order => native?.tools?.set(order),
       colour: order => native?.tools?.colour(order),
       panel: order => native?.tools?.panel(order),
+      paint: order => native?.side?.paint(order),
+      layer: order => native?.side?.layer(order),
+      move: order => native?.side?.move(order),
+      mix: order => native?.side?.mix(order),
+      step: order => native?.side?.step(order),
+      small: order => native?.side?.small(order),
       async close() { app.settle(); await drafts.finish(); await app.host.closed(); }
     });
     app.host?.state();

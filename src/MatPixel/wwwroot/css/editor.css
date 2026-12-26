@@ -167,6 +167,7 @@
 /* the app around the editor draws the header (ui/native.js): undo and the zoom stand at the end of this row */
 .mp-ed.is-headless { --mp-head-h: 0px; }
 .mp-ed.is-toolless { --mp-options-h: 0px; --mp-options-p: 0px; --mp-tools-w: 0px; --mp-tools-h: 0px; }
+.mp-ed.is-sideless { --mp-side-w: 0px; }
 .mp-bar--end { flex: none; padding: 0 var(--mat-space-2) 0 0; }
 .mp-bar--end .mp-bar--zoom { flex: none; }
 

@@ -70,7 +70,7 @@ effects (shadow, glow, outline) and the tiles they make, `mask` the mask `{ tile
 | `browse.js`, `share.js` | the dialogs for opening and saving at a place, and the link to view |
 | `sync.js` | brushes, colours and the arrangement are the same on every computer: what changed goes away after 2.5 s, what another computer changed arrives with a new stamp. Taking it over is not a change: only what differs from what the server has is sent (`known`) |
 | `host.js` | the app around the editor (MatPixel Desktop), `docs/HOST.md`. In a browser `app.host` is null |
-| `native.js`, `native-tools.js` | the parts of the window the app around the editor draws itself, the header and the tools with their options: send what they show, do what somebody chose there |
+| `native.js`, `native-tools.js`, `native-side.js` | the parts of the window the app around the editor draws itself, the header, the tools with their options, colour with layers and history: send what they show, do what somebody chose there |
 | `fonts.js` | the fonts of the text tool and those of this computer |
 | `commands.js` | every command once: text, icon, keys, when it can run, what it does. The menu, the buttons, the keyboard and the list of shortcuts read it |
 | `bars.js` | the header (file, pictures, zoom, export), the tools, the start card |

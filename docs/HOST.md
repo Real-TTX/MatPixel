@@ -86,10 +86,11 @@ In the program these are photos opened from the place `photo` and orders of MatP
 ## Parts the app draws
 
 The app may draw parts of the window itself. It names them in the configuration, `"host": { …, "native": ["head"] }`; the page leaves out exactly these and sends what they show. Without the list, or with a name the page does not
-know, the editor looks as it always does. There are two parts:
+know, the editor looks as it always does. There are three parts:
 
 - `head`: the menus, the open pictures, saving and export. The bar with the settings of the tool then also has undo, redo and the zoom, and the bars never float.
 - `tools`, only together with `head`: the tools with the two colours, the settings of the tool, undo, redo and the zoom. The page then begins with the canvas; only colour and layers stand at its right edge.
+- `side`, only together with `tools`: the colour, the layers and the history. The canvas is then all there is; the values of an adjustment, of effects and of a filter still come as a card of the page above it.
 
 The words come in the language of the page, the icons are names of its two sprites. The page sends one request after the other and only what is new, the last one counts; after a crash or a reload it sends everything again.
 
@@ -101,6 +102,12 @@ The words come in the language of the page, the icons are names of its two sprit
 
 | `POST /host/native/tools` | part `tools`: `{ "tools": [{ "id": "brush", "text": "Pinsel", "icon": "brush", "hint": "Pinsel (B)", "options": [ option, … ] }] }`, in the order of the bar. Comes once, and again when something of it changes (the fonts of this computer arrive a moment later) |
 | `POST /host/native/tool` | part `tools`: `{ "n": 17, "id": "brush", "values": { "size": 24, "opacity": 0.8 }, "hidden": [], "on": [], "zoom": "100 %", "colours": [{ "id": "fore", "text": "Vordergrundfarbe", "colour": "#141416", "on": true }, …], "panels": [{ "id": "layers", "text": "Ebenen", "icon": "layers", "on": false }], "bare": false }`. `n`: the last order the page has carried out, 0 at first. `values`: one for every key of the options, `hidden`: the keys of the options that have no use now, `on`: the buttons that are pressed. `colours`: `on` is the one the panel changes. `panels`: only while the page is too narrow for them; a button opens and closes each. `bare`: somebody has hidden all bars, the page has the button that brings them back |
+
+| `POST /host/native/side` | part `side`: what stays the same, once. `{ "text": { "colour": "Farbe", … }, "blends": [{ "value": "normal", "text": "Normal", "group": "Einfach" }, …], "through": { "value": "through", "text": "Durchgehend" }, "swap": item, "layers": [ item, … ], "history": [ item, … ] }`. `text`: the words of the panels (below). `blends`: how a layer is mixed, as the options of a `list`; `through` comes before them for a group. `layers` and `history`: the buttons below the two lists. An item with `items` opens a menu, the one with the id `more` the `menu` of the layers |
+| `POST /host/native/layers` | part `side`: `{ "active": "l1", "onMask": false, "blend": "normal", "opacity": 1, "group": false, "rows": [ row, … ], "menu": [ item, … ] }`, or `null` without a picture. `blend`, `opacity`, `group` and `menu` are those of the active layer. The rows are the ones that are to be seen, the topmost first; what lies in a group that is folded is not among them |
+| `POST /host/native/history` | part `side`: `{ "index": 2, "steps": [{ "text": "Pinsel", "icon": "brush" }, …] }`, the oldest first. What comes after `index` has been undone |
+| `POST /host/native/palette` | part `side`: `{ "colours": ["#e4572e", …] }`: up to eight colours of the picture, none without one. A moment after the picture changed |
+| `PUT /host/native/small/{name}` | part `side`: a small picture of a layer (at most 96 px) or a mask (at most 72 px) as a PNG, after `small` has asked for it |
 
 All of them are answered with 204. What somebody chooses goes back as an event: `run` `{ "id": "undo" }` for an item, `picture` `{ "id": "4f…", "close": false }` for an open picture. They count at once or not at all: the app
 does not keep them for a page that is not there yet. The menu bar of a Mac leaves a field its keys: while `typing` is not `null`, undo, redo, cut, copy, paste and select all mean the text there, and the app sends them to it the way the system does. Everything else is a `run`.
@@ -126,6 +133,27 @@ the panel changes, `panel` opens or closes one. The page answers every order wit
 - **while a slider moves only one value is on its way:** the next one goes out when the page has drawn the last, what came between is dropped. The end always goes out, with `live: false`, and is one step of the history;
 - an order the page never answers (it has just crashed) counts for a second at most. A page that comes begins at 0 again, and so does the app.
 
+**A row of the layers** is `{ "id": "l1", "name": "Himmel", "depth": 0, "icon": null, "info": "Multiplizieren · 80 %", "visible": true, "shown": true, "locked": false, "effects": false, "folded": null, "picture": "p7", "mask": { "on": true, "picture": "p8" } }`.
+`icon`: the sign of a layer that has no picture of its own (an adjustment, a group). `shown`: `false` also when the group around it is hidden. `folded`: `null` for a layer that is no group. `mask` is `null` without one.
+
+`picture` is the **name of a small picture**. What a layer shows never changes under a name: after a stroke the layer has another one. So the app keeps the pictures by their names, asks with `small` for those it is about to show and
+does not have, and shows the last one of the layer until the new one is there. The names count for this page only.
+
+**The orders of the part `side`** have numbers like the others, and `tool` answers them. The page sends what belongs together before the `tool` that closes it: the app puts `layers` and `history` on its surface when no order is open,
+so a row never jumps back either.
+
+| Order | Data | What the page does |
+| --- | --- | --- |
+| `paint` | `{ "id": "fore", "colour": "#e4572e" }` | gives one of the two colours a new value |
+| `layer` | `{ "id": "l1", "act": "activate" }` | `activate` makes it the active one (an adjustment also shows its values), `mask` the same with its mask, `open` is a double click on its picture, `name` one on its name, `eye` hides and shows it, `unlock`, `effects` shows them, `fold` folds a group |
+| `move` | `{ "id": "l1", "to": "l5", "where": "above" }` | puts it `above` or `below` another one, or `into` a group |
+| `mix` | `{ "id": "l1", "key": "opacity", "value": 0.8, "live": true }` | `opacity` (0 to 1) or `blend` of a layer |
+| `step` | `{ "index": 2 }` | goes to a step of the history |
+
+`small` `{ "names": ["p7", "p8"] }` is no order: it has no number and nothing answers it but the pictures. Every one replaces the last, so the page never draws what nobody sees any more.
+
+The words in `text`: `colour`, `layers`, `history` (the panels), `wheel`, `light`, `hex`, `found` (the colours of the picture), `blend`, `opacity`, `show`, `hide`, `mask` (edit it), `effects`, `unlock`, `fold`, `unfold`.
+
 ## Events of the app
 
 `GET /host/events` is an `EventSource`; every event has a name and JSON as data. The app keeps events until a page listens, so nothing is lost while the editor starts.
@@ -142,4 +170,6 @@ the panel changes, `panel` opens or closes one. The page answers every order wit
 | `settings` | `{ "value": { … }, "stamp": "…" }` | somebody changed the settings of the editor on another computer: takes them over |
 | `run`, `picture` | `{ "id": "undo" }`, `{ "id": "4f…", "close": false }` | what somebody chose in a part the app draws, see above |
 | `tool`, `set`, `colour`, `panel` | `{ "id": "brush", "n": 17 }`, `{ "tool": "brush", "key": "size", "value": 30, "live": true, "n": 18 }`, `{ "id": "fore", "n": 19 }`, `{ "id": "layers", "n": 20 }` | an order of the part `tools`, see above |
+| `paint`, `layer`, `move`, `mix`, `step` | `{ "id": "l1", "act": "eye", "n": 21 }` … | an order of the part `side`, see above |
+| `small` | `{ "names": ["p7"] }` | sends these small pictures of layers and masks, see above |
 | `close` | `{}` | puts the open pictures into the browser's storage and sends `POST /host/closed`; the app waits for that (10 seconds at most) before it ends. Nothing is asked: what is not saved is there again at the next start |

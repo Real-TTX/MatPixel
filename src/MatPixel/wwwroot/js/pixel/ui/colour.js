@@ -19,6 +19,16 @@ export function swatches(app, state, { chosen } = {}) {
   return el('div.mp-swatches', {}, back, fore);
 }
 
+/** The colours of the picture: none without one, null while the graphics card has something else to do. */
+export async function foundColours(app) {
+  const { doc, engine } = app;
+  if (!doc) { return []; }
+  if (engine.stroke || engine.gpu.lost) { return null; }
+  await engine.prepare(doc);
+  const small = await engine.small(doc, doc.layers, 96);
+  return small && app.doc === doc ? palette(small.bytes, 8) : null;
+}
+
 export function colourPanel(app, state) {
   let hsv = toHsv(app.fore), dragging = false;
   const knob = el('span.mp-wheel__knob');
@@ -64,13 +74,8 @@ export function colourPanel(app, state) {
   hex.addEventListener('change', () => { const c = fromHex(hex.value); if (c) { app.setColour(state.colour, c); } hex.blur(); show(); });
 
   const look = later(700, async () => {
-    const { doc } = app;
-    if (!doc) { foundBox.hidden = true; return; }
-    if (app.engine.stroke || app.engine.gpu.lost) { look(); return; }
-    await app.engine.prepare(doc);
-    const small = await app.engine.small(doc, doc.layers, 96);
-    if (!small || app.doc !== doc) { return; }
-    const colours = palette(small.bytes, 8);
+    const colours = await foundColours(app);
+    if (!colours) { look(); return; }
     foundBox.hidden = !colours.length;
     found.replaceChildren(...colours.map(c => { const b = el('button.mp-found__colour', { title: c.toUpperCase(), 'aria-label': c.toUpperCase(), onclick: () => app.setColour(state.colour, fromHex(c)) }); b.style.setProperty('--mp-colour', c); return b; }));
   });

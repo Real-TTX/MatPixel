@@ -1,13 +1,15 @@
 /* The parts of the window that the app around the editor draws itself (docs/HOST.md, "Parts the app draws"): the head with the menus, the open pictures, saving and export, and the tools
-   (native-tools.js). The page sends what they show and does what somebody chose in them. */
+   (native-tools.js), colour, layers and history (native-side.js). The page sends what they show and does what somebody chose in them. */
 import { t } from './texts.js';
 import { COMMANDS, firstKey, hint, keyText, run } from './commands.js';
 import { smallPng } from '../core/io.js';
 import { keepSmall, keptText } from './bars.js';
 import { closePicture } from './dialogs.js';
 import { isTyping } from './keys.js';
+import { layerMenu } from './layers.js';
 import { closeMenu } from './menu.js';
 import { menuBar } from './menus.js';
+import { Side } from './native-side.js';
 import { Tools } from './native-tools.js';
 
 const asking = () => !!document.querySelector('dialog[open]');
@@ -27,6 +29,9 @@ export class Native {
     Object.assign(this, { app, state, told: new Map(), waiting: false, sending: null });
     this.parts = [['native/menus', () => this.menus()], ['native/head', () => this.head()]];
     this.tools = app.host.draws('tools') ? new Tools(app, state, sheets, this) : null;
+    this.side = this.tools && app.host.draws('side') ? new Side(app, this, this.tools) : null;
+    if (this.side) { this.parts.push(['native/side', () => this.side.all()], ['native/layers', () => this.side.layers()], ['native/history', () => this.side.history()], ['native/palette', () => this.side.palette()]); }
+    // the state of the tool closes what belongs together: it carries the number of the last order
     if (this.tools) { this.parts.push(['native/tools', () => this.tools.all()], ['native/tool', () => this.tools.now()]); }
     app.on('pictures document tool session busy saving files changed places', () => this.soon());
     for (const name of ['focusin', 'focusout']) { document.addEventListener(name, () => this.soon()); }
@@ -44,13 +49,15 @@ export class Native {
     setTimeout(() => { this.waiting = false; this.send(); }, 30);
   }
 
-  /** What is new, one request after the other: the last one counts. */
+  tell(item) { return told(item); }
+
+  /** What is new, one request after the other: the last one counts. All of it is from the same moment. */
   send() {
     this.sending = (this.sending || Promise.resolve()).then(async () => {
-      for (const [path, make] of this.parts) {
-        const value = make(), text = JSON.stringify(value);
+      const now = this.parts.map(([path, make]) => { const value = make(); return { path, value, text: JSON.stringify(value) }; });
+      for (const { path, value, text } of now) {
         if (this.told.get(path) === text) { continue; }
-        await this.app.service.post(path, value);
+        await this.app.service.ask(path, { method: 'POST', json: value });
         this.told.set(path, text);
       }
     }).catch(e => { console.warn('native', e); });
@@ -86,7 +93,7 @@ export class Native {
     if (!this.isFree) { return; }
     closeMenu();
     if (Object.hasOwn(COMMANDS, id)) { run(this.app, id); return; }
-    menuBar(this.app).flatMap(menu => menu.items).find(item => item.id === id)?.run();
+    [...menuBar(this.app).flatMap(menu => menu.items), ...(this.app.doc ? layerMenu(this.app) : [])].find(item => item.id === id)?.run();
   }
 
   picture(id, close) {

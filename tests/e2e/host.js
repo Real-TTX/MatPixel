@@ -10,8 +10,9 @@ const c = checks();
 const files = new Map(), asked = [], states = [], clipboard = { png: null };
 /** A place of the program (docs/HOST.md, Places): one folder, and what is saved goes into it; and the settings of the editor. */
 const cloud = { shown: false, kept: [], seen: [] }, settings = { value: null, stamp: '' };
-/** What the page tells of the parts this host draws: "head" with /Editor?native, "tools" as well with /Editor?native=tools. states: every state of the tools. */
-const drawn = { menus: null, head: null, tools: null, tool: null, states: [], small: new Map(), count: 0 };
+/** What the page tells of the parts this host draws: "head" with /Editor?native, "tools" as well with /Editor?native=tools, all three with /Editor?native=side. states: every state of the tools; layerPictures: the small ones of
+    layers and masks, by their names. */
+const drawn = { menus: null, head: null, tools: null, tool: null, side: null, layers: null, history: null, palette: null, states: [], small: new Map(), layerPictures: new Map(), count: 0 };
 let listeners = [], next = null, count = 0, stamps = 0, refused = null;
 const put = (name, bytes) => { const id = `f${++count}`; files.set(id, { id, name, folder: 'Bilder', bytes, stamp: bytes ? `s${++stamps}` : '', preview: null }); return id; };
 const told = id => { const { bytes, preview, ...f } = files.get(id); return { ...f, size: bytes?.length ?? 0 }; };
@@ -70,7 +71,7 @@ const server = http.createServer((req, res) => {
     }
     const answer = await fetch(base + req.url, { headers: { 'Accept-Language': 'de' } }), kind = answer.headers.get('content-type') || '';
     let bytes = Buffer.from(await answer.arrayBuffer());
-    if (path === '/Editor') { bytes = Buffer.from(bytes.toString('utf8').replace(/(<script[^>]*id="mp-config"[^>]*>)([\s\S]*?)(<\/script>)/, (_, a, json, z) => a + JSON.stringify({ ...JSON.parse(json), host: { name: 'MatPixel', os: 'windows', reads: ['heic'], writes: [], ...(req.url.includes('native') ? { native: req.url.includes('native=tools') ? ['head', 'tools'] : ['head'] } : {}) } }).replaceAll('<', '\\u003c') + z)); }
+    if (path === '/Editor') { bytes = Buffer.from(bytes.toString('utf8').replace(/(<script[^>]*id="mp-config"[^>]*>)([\s\S]*?)(<\/script>)/, (_, a, json, z) => a + JSON.stringify({ ...JSON.parse(json), host: { name: 'MatPixel', os: 'windows', reads: ['heic'], writes: [], ...(req.url.includes('native') ? { native: req.url.includes('native=side') ? ['head', 'tools', 'side'] : req.url.includes('native=tools') ? ['head', 'tools'] : ['head'] } : {}) } }).replaceAll('<', '\\u003c') + z)); }
     const csp = answer.headers.get('content-security-policy');
     res.writeHead(answer.status, { 'Content-Type': kind, ...(csp ? { 'Content-Security-Policy': csp } : {}) });
     res.end(bytes);
@@ -79,7 +80,7 @@ const server = http.createServer((req, res) => {
 
 function native(what, id, body) {
   drawn.count++;
-  if (what === 'pictures') { drawn.small.set(id, body); } else { drawn[what] = JSON.parse(body); if (what === 'tool') { drawn.states.push(drawn.tool); } }
+  if (what === 'pictures') { drawn.small.set(id, body); } else if (what === 'small') { drawn.layerPictures.set(id, body); } else { drawn[what] = JSON.parse(body); if (what === 'tool') { drawn.states.push(drawn.tool); } }
   return [204];
 }
 
@@ -124,6 +125,64 @@ async function tools(browser, url) {
   await order('colour', { id: 'fore' }); c.ok(await page.isVisible('.mp-panel--colour'), 'a colour opens its panel');
   Object.assign(drawn, { tools: null, tool: null }); await page.reload(); await wait(() => drawn.tools && drawn.tool?.n === 0, 'after a reload everything is sent again, from 0');
   c.equal(problems, [], 'no errors of the page without bars');
+  await context.close().catch(() => {});
+}
+
+/** The app draws the right column as well: colour, layers, history. */
+async function side(browser, url) {
+  Object.assign(drawn, { head: null, tool: null });
+  const { context, page, problems } = await open(browser, url + '?native=side', { viewport: { width: 1000, height: 700 } });
+  let n = 0;
+  const order = (name, data) => { send(name, { ...data, n: ++n }); return wait(() => drawn.tool.n >= n, `${name} ${Object.values(data).join(' ')}`); }, act = (id, what) => order('layer', { id, act: what });
+  const rows = () => drawn.layers.rows, names = () => rows().map(r => r.name), row = name => rows().find(r => r.name === name), step = () => drawn.history.steps[drawn.history.index].text, card = () => page.locator('.mp-card').count();
+  const ask = async list => { drawn.layerPictures.clear(); send('small', { names: list }); await wait(() => list.every(name => drawn.layerPictures.has(name)), `${list.length} small pictures`); return list.map(name => drawn.layerPictures.get(name)); };
+  page.setDefaultTimeout(12000); await page.waitForSelector('#mp-editor[data-ready]'); await wait(() => drawn.side && drawn.tool, 'the words of the column arrive');
+  c.equal([drawn.layers, drawn.history, drawn.palette], [null, { index: 0, steps: [] }, { colours: [] }], 'nothing without a picture');
+  const { text, blends, layers, history, swap } = drawn.side, items = [swap, ...layers, ...layers.flatMap(i => i.items || []), ...history].filter(i => !i.line);
+  c.ok(Object.values(text).every(x => x && !x.startsWith('Js.')) && blends.every(b => b.text && b.group && !b.text.startsWith('Js.')), 'all in words'); c.equal([blends.length, layers.at(-1).id, layers[1].items.length], [17, 'more', 8], 'ways to mix and buttons');
+  c.equal(await page.evaluate(all => all.filter(i => !document.getElementById(`mat-i-${i.icon}`)).map(i => i.id), items), [], 'every icon is in the sprites'); c.ok(items.every(i => i.id && i.text), 'and every button has a name');
+
+  await page.evaluate(() => matpixel.create({ name: 'Eins', width: 400, height: 300, background: { r: 200, g: 30, b: 60 } })); await wait(() => drawn.layers?.rows.length === 1, 'a picture with a layer');
+  c.equal(await page.evaluate(() => { const r = document.querySelector('.mp-stage').getBoundingClientRect(); return [r.left, r.top, innerWidth - r.right, innerHeight - r.bottom, document.querySelectorAll('.mp-side, .mp-bar--options').length]; }), [0, 0, 0, 0, 0], 'the canvas is all there is');
+  c.equal([drawn.tool.panels, rows()[0].depth, rows()[0].icon, rows()[0].folded, rows()[0].mask, drawn.layers.group], [[], 0, null, null, null, false], 'a plain layer, and no buttons for panels');
+  await wait(() => drawn.palette.colours.join() === '#c81e3c', 'the colours of the picture');
+
+  // colours
+  await order('paint', { id: 'fore', colour: '#1f6feb' }); c.equal(drawn.tool.colours[0].colour, '#1f6feb', 'a colour of the wheel'); await order('paint', { id: 'fore', colour: 'red' }); await order('paint', { id: 'doc', colour: '#000000' }); c.equal([drawn.tool.colours[0].colour, await page.evaluate(() => matpixel.doc.width)], ['#1f6feb', 400], 'what is no colour changes nothing');
+  send('run', { id: 'swap' }); await wait(() => drawn.tool.colours[1].colour === '#1f6feb', 'the two change their places');
+
+  // layers: new ones, active, seen, mixed, moved, in groups
+  for (let i = 2; i < 5; i++) { send('run', { id: 'addLayer' }); await wait(() => rows().length === i, `layer ${i}`); }
+  const [top, third, second, first] = rows().map(r => r.id); c.equal(drawn.layers.active, top, 'the newest is active'); await act(second, 'activate'); c.equal(drawn.layers.active, second, 'another one'); await act('nobody', 'activate'); await act(second, 'constructor'); c.equal(drawn.layers.active, second, 'one that is not there does nothing');
+  await act(second, 'eye'); c.equal([rows()[2].visible, rows()[2].shown, step()], [false, false, 'Ebene ausgeblendet'], 'hidden'); await act(second, 'eye');
+  const steps = drawn.history.steps.length; for (const value of [0.9, 0.7, 0.5]) { await order('mix', { id: second, key: 'opacity', value, live: true }); } c.equal([drawn.history.steps.length, drawn.layers.opacity], [steps, 1], 'while the opacity moves nothing is kept');
+  await order('mix', { id: second, key: 'opacity', value: 0.4, live: false }); await order('mix', { id: second, key: 'blend', value: 'multiply' }); await order('mix', { id: second, key: 'blend', value: 'through' }); c.equal([drawn.layers.opacity, drawn.layers.blend, rows()[2].info], [0.4, 'multiply', 'Multiplizieren · 40 %'], 'mixed, but not with what is only for groups');
+  await order('move', { id: top, to: first, where: 'below' }); c.equal(rows().map(r => r.id), [third, second, first, top], 'moved'); await order('move', { id: top, to: top, where: 'above' }); await order('move', { id: top, to: first, where: 'beside' }); c.equal(rows().at(-1).id, top, 'only where there is a place');
+  await act(second, 'activate'); send('run', { id: 'groupLayer' }); await wait(() => rows().length === 5, 'a group'); const group = rows()[1].id; c.equal([rows()[1].folded, rows()[1].icon, rows()[2].depth, drawn.layers.group], [false, 'folder', 1, true], 'with a layer in it');
+  await order('move', { id: third, to: group, where: 'into' }); c.equal(rows().map(r => r.depth), [0, 1, 1, 0, 0], 'another one goes in'); await order('mix', { id: group, key: 'blend', value: 'normal' }); await order('mix', { id: group, key: 'blend', value: 'through' }); c.equal(drawn.layers.blend, 'through', 'a group lets through');
+  await act(group, 'activate'); await act(group, 'fold'); c.equal([rows().length, rows()[0].folded], [3, true], 'folded'); await act(group, 'eye'); await act(group, 'fold'); c.equal(rows().map(r => r.shown), [false, false, false, true, true], 'hidden with all it has'); await act(group, 'eye');
+  await act(group, 'fold'); await page.evaluate(id => matpixel.activate(id), second); await wait(() => rows().length === 5, 'what is active is never folded away');
+
+  // masks, menu, small pictures
+  c.ok(drawn.layers.menu.some(i => i.id === 'addMask') && drawn.layers.menu.some(i => i.line), 'the menu of a layer'); send('run', { id: 'addMask' }); await wait(() => rows()[2].mask && drawn.layers.onMask, 'a mask');
+  c.ok(drawn.layers.menu.some(i => i.id === 'removeMask'), 'and its menu'); await act(second, 'activate'); c.ok(!drawn.layers.onMask, 'the layer again'); await act(second, 'mask'); c.ok(drawn.layers.onMask, 'and its mask'); send('run', { id: 'switchMask' }); await wait(() => rows()[2].mask.on === false, 'switched off');
+  const pictures = await ask([rows()[2].picture, rows()[2].mask.picture, rows()[3].picture]); c.ok(pictures.every(p => p.subarray(1, 4).toString() === 'PNG'), 'as PNG'); c.equal(pictures.map(p => p.readUInt32BE(16)), [96, 72, 96], 'and small');
+  const before = rows()[3].picture; await act(first, 'activate'); c.equal(rows()[3].picture, before, 'nothing painted: the same name'); await page.evaluate(() => matpixel.setTool('brush')); await page.mouse.move(400, 300); await page.mouse.down(); await page.mouse.move(520, 380, { steps: 4 }); await page.mouse.up();
+  await wait(() => rows()[3].picture !== before, 'a stroke: another name'); send('small', { names: [before, 5, rows()[3].picture] }); await wait(() => drawn.layerPictures.has(rows()[3].picture), 'the one of today comes'); c.ok(!drawn.layerPictures.has(before) || drawn.layerPictures.get(before) === pictures[2], 'the old one does not');
+  send('run', { id: 'adjustLight' }); await wait(() => rows().some(r => r.icon === 'sun' || (r.icon && r.id !== group)), 'an adjustment has a sign'); const adjust = drawn.layers.active; await page.locator('.mp-card').waitFor(); c.ok(drawn.layers.menu.some(i => i.id === 'layerValues'), 'its values are in the menu');
+  await act(first, 'activate'); c.equal(await card(), 0, 'another layer: no card'); await act(adjust, 'activate'); c.equal(await card(), 1, 'a click brings its values'); await page.locator('.mp-card__head .mp-btn').click(); send('run', { id: 'layerValues' }); await page.locator('.mp-card').waitFor(); await act(first, 'effects'); c.ok(await page.locator('.mp-effect').count() > 0, 'the effects of a layer');
+  send('run', { id: 'lockLayer' }); await wait(() => rows().find(r => r.id === first).locked, 'locked'); await act(first, 'unlock'); c.ok(!rows().find(r => r.id === first).locked, 'and free again');
+  await act(first, 'open'); await page.locator('dialog[open]').waitFor(); await act(second, 'activate'); c.equal(drawn.layers.active, first, 'a question comes first'); await page.keyboard.press('Escape'); await wait(() => !drawn.head.typing, 'and is gone');
+
+  // the history
+  const { index } = drawn.history; await order('step', { index: 1 }); await wait(() => drawn.history.index === 1 && rows().length === 2, 'back to the first step'); await order('step', { index: 999 }); await order('step', { index: 'x' }); c.equal(drawn.history.index, 1, 'only to one that is there'); await order('step', { index }); await wait(() => drawn.history.index === index, 'and forward');
+
+  // hundreds of layers: an order is still answered at once
+  await page.evaluate(async () => { const app = matpixel, layers = [...app.doc.layers]; for (let i = 0; i < 300; i++) { layers.push({ ...layers[0], id: `many${i}`, name: `Viele ${i}`, parent: null }); } app.commit({ ...app.doc, layers }, { text: 'Viele', icon: 'layers' }); });
+  await wait(() => rows().length > 300, `${rows().length} rows`); const times = []; for (let i = 0; i < 20; i++) { const at = Date.now(); send('layer', { id: `many${i}`, act: 'activate', n: ++n }); while (drawn.tool.n < n) { await new Promise(r => setTimeout(r, 1)); } times.push(Date.now() - at); }
+  times.sort((a, b) => a - b); c.ok(times[10] < 150, `an order with 300 layers: ${times[10]} ms, the slowest ${times[19]} ms`); c.equal(drawn.layers.active, 'many19', 'the last one counts');
+  Object.assign(drawn, { side: null, layers: null }); await page.reload(); await wait(() => drawn.side && drawn.layers, 'after a reload everything is sent again');
+  c.equal(problems, [], 'no errors of the page without a column');
   await context.close().catch(() => {});
 }
 
@@ -245,6 +304,7 @@ async function head(browser, url) {
   await context.close().catch(() => {});
   try { await head(browser, url); } catch (e) { c.ok(false, `the head stopped: ${e.message.split('\n')[0]} (${/host\.js:(\d+)/.exec(e.stack)?.[1]})`); }
   try { await tools(browser, url); } catch (e) { c.ok(false, `the tools stopped: ${e.message.split('\n')[0]} (${/host\.js:(\d+)/.exec(e.stack)?.[1]})`); }
+  try { await side(browser, url); } catch (e) { c.ok(false, `the column stopped: ${e.message.split('\n')[0]} (${/host\.js:(\d+)/.exec(e.stack)?.[1]})`); }
   await browser.close().catch(() => {}); listeners.forEach(r => r.end()); server.close(); server.closeAllConnections?.();
   c.done('host');
 })();

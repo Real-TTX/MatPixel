@@ -7,7 +7,7 @@ import { openMenu } from './menu.js';
 import { moveLayer, setLayer, shiftLayer } from './edit.js';
 import { openAdjust, openEffects, openFill } from './card.js';
 
-const BLENDS = [
+export const BLENDS = [
   ['Js.Blend.Group.Plain', { normal: 'Js.Blend.normal' }],
   ['Js.Blend.Group.Darker', { multiply: 'Js.Blend.multiply', darken: 'Js.Blend.darken', colorBurn: 'Js.Blend.colorBurn' }],
   ['Js.Blend.Group.Lighter', { lighten: 'Js.Blend.lighten', screen: 'Js.Blend.screen', colorDodge: 'Js.Blend.colorDodge', add: 'Js.Blend.add' }],
@@ -27,31 +27,56 @@ export function commandButton(app, id, className = 'mp-btn') {
 }
 
 /** What one can do with a layer: the menu of a row and of "More". */
-const layerMenu = app => [
+export const layerMenu = app => [
   { command: 'renameLayer' }, { command: 'duplicateLayer' }, { command: 'mergeLayer' }, app.layer.kind !== 'pixels' && COMMANDS.toPixels.can(app) && { command: 'toPixels' }, '-',
-  app.layer.kind === 'adjust' && { text: t('Js.Layer.Values'), icon: 'sliders', run: () => openAdjust(app) }, app.layer.kind === 'fill' && { text: t('Js.Layer.Filling'), icon: 'fill', run: () => openFill(app) },
+  app.layer.kind === 'adjust' && { id: 'layerValues', text: t('Js.Layer.Values'), icon: 'sliders', run: () => openAdjust(app) },
+  app.layer.kind === 'fill' && { id: 'layerFilling', text: t('Js.Layer.Filling'), icon: 'fill', run: () => openFill(app) },
   COMMANDS.effects.can(app) && { command: 'effects' }, ...(app.layer.mask ? [{ command: 'switchMask' }, { command: 'invertMask' }, { command: 'removeMask' }] : [{ command: 'addMask' }]), { command: 'lockLayer' }, '-',
-  { command: 'groupLayer' }, app.layer.kind === 'group' && { command: 'ungroup' }, { command: 'layerUp' }, { command: 'layerDown' }, '-', { command: 'removeLayer' }];
+  { command: 'groupLayer' }, app.layer.kind === 'group' && { command: 'ungroup' }, { command: 'layerUp' }, { command: 'layerDown' }, '-', { command: 'removeLayer' }].filter(Boolean);
 
-const KIND_ICON = { adjust: 'sliders', group: 'folder' };
-const folded = new Set();      // the groups that are closed in the list
+// ---- what the list says, here and in the column an app around the editor draws (native-side.js) -----------------------------------------------------------
+
+/** The groups that are closed in the list. */
+export const folded = new Set();
+export const foldable = layer => layer.kind === 'group';
+/** What is active is never folded away. */
+export function unfoldActive(doc) { for (const p of d.parentsOf(doc, d.activeLayer(doc))) { folded.delete(p.id); } }
+
+/** The sign of a layer that has no picture of its own, or null. */
+export const signOf = layer => (layer.kind === 'adjust' ? COMMANDS[`adjust${layer.adjust.type[0].toUpperCase()}${layer.adjust.type.slice(1)}`].icon : layer.kind === 'group' ? 'folder' : null);
+
+const counted = n => (n === 1 ? t('Js.Layer.CountOne') : t('Js.Layer.Count', n));
+export const infoOf = (doc, layer) => [layer.kind === 'text' && t('Js.Tool.Text'), foldable(layer) && counted(d.insideOf(doc, layer.id).length), layer.blend !== 'normal' && layer.blend !== 'through' && blendText(layer.blend),
+  layer.opacity < 1 && t('Js.Layer.Opacity', Math.round(layer.opacity * 100))].filter(Boolean).join(' · ');
+
+/** A double click goes into what a layer is made of; for plain pixels, and on the name, that is the name. */
+export function into(app, id, onName) {
+  const layer = d.layerOf(app.doc, id);
+  if (!layer) { return; }
+  if (layer.kind === 'text' && !onName) { app.emit('write', { layer, p: null }); } else if (layer.kind === 'fill' && !onName) { openFill(app); } else if (layer.kind !== 'adjust' || onName) { run(app, 'renameLayer'); }
+}
+
+/** The small picture of a layer alone, and that of its mask; null when the graphics card has none. */
+export async function smallLayer(app, doc, layer) {
+  const alone = { ...layer, visible: true, opacity: 1, blend: 'normal', parent: null, mask: null, effects: [], under: new Map() };
+  await app.engine.prepare({ layers: [alone] });
+  return app.engine.small(doc, [alone], 96);
+}
+export async function smallMask(app, doc, layer) {
+  await app.engine.prepare({ layers: [{ ...layer, tiles: new Map(), under: new Map() }] });
+  return app.engine.small(doc, [], 72, layer.mask);
+}
 
 function layerList(app) {
   const rows = new Map();       // id → { node, layer, … }
   const list = el('ul.mp-layers', { 'aria-label': t('Js.Panel.Layers') });
   const layerOf = id => d.layerOf(app.doc, id);
 
-  /** A double click goes into what a layer is made of; for plain pixels that is the name. */
-  function into(id, onName) {
-    const layer = layerOf(id);
-    if (!layer) { return; }
-    if (layer.kind === 'text' && !onName) { app.emit('write', { layer, p: null }); } else if (layer.kind === 'fill' && !onName) { openFill(app); } else if (layer.kind !== 'adjust' || onName) { run(app, 'renameLayer'); }
-  }
 
   function make(id) {
     const picture = el('canvas.mp-layer__picture', { width: 1, height: 1, 'aria-hidden': 'true' }), mark = el('span.mp-layer__picture.mp-layer__mark', { hidden: true });
     const name = el('span.mp-layer__name'), info = el('small.mp-layer__info');
-    const main = el('button.mp-layer__main', { ondblclick: e => into(id, name.contains(e.target)) }, picture, mark, el('span.mp-layer__text', {}, name, info));
+    const main = el('button.mp-layer__main', { ondblclick: e => into(app, id, name.contains(e.target)) }, picture, mark, el('span.mp-layer__text', {}, name, info));
     main.addEventListener('click', () => { app.activate(id); if (app.layer?.id === id && app.layer.kind === 'adjust') { openAdjust(app); } });
     const twisty = el('button.mp-layer__twisty', { hidden: true, onclick: () => { if (folded.has(id)) { folded.delete(id); } else { folded.add(id); } show(); } }, icon('chevron-down'));
     const maskPicture = el('canvas', { width: 1, height: 1, 'aria-hidden': 'true' });
@@ -109,32 +134,29 @@ function layerList(app) {
     main.addEventListener('click', e => { if (moved) { e.stopImmediatePropagation(); moved = false; } }, true);
   }
 
-  const counted = n => (n === 1 ? t('Js.Layer.CountOne') : t('Js.Layer.Count', n));
-  const sayInfo = layer => [layer.kind === 'text' && t('Js.Tool.Text'), layer.kind === 'group' && counted(d.insideOf(app.doc, layer.id).length), layer.blend !== 'normal' && layer.blend !== 'through' && blendText(layer.blend),
-    layer.opacity < 1 && t('Js.Layer.Opacity', Math.round(layer.opacity * 100))].filter(Boolean).join(' · ');
 
   function show() {
     const { doc } = app, layers = doc ? [...doc.layers].reverse() : [];
     for (const [id, row] of rows) { if (!layers.some(l => l.id === id)) { row.node.remove(); rows.delete(id); } }
+    if (doc) { unfoldActive(doc); }
     layers.forEach((layer, i) => {
       if (!rows.has(layer.id)) { rows.set(layer.id, make(layer.id)); }
       const row = rows.get(layer.id), parents = d.parentsOf(doc, layer), active = layer.id === doc.active, { classList } = row.node;
       if (list.children[i] !== row.node) { list.insertBefore(row.node, list.children[i] || null); }
-      // what is active is never folded away
-      if (active) { for (const p of parents) { folded.delete(p.id); } }
+
       row.node.style.setProperty('--mp-depth', parents.length);
       if (active && !classList.contains('is-active')) { requestAnimationFrame(() => row.node.scrollIntoView({ block: 'nearest' })); }
       classList.toggle('is-active', active);
       classList.toggle('is-on-mask', active && doc.onMask);
       classList.toggle('is-hidden', !d.isShown(doc, layer));
       row.main.setAttribute('aria-current', String(active));
-      row.info.textContent = sayInfo(layer);
+      row.info.textContent = infoOf(doc, layer);
       row.info.hidden = !row.info.textContent;
       if (row.layer === layer) { return; }
       row.layer = layer;
       row.name.textContent = layer.name;
       row.main.title = layer.name;
-      const sign = layer.kind === 'adjust' ? COMMANDS[`adjust${layer.adjust.type[0].toUpperCase()}${layer.adjust.type.slice(1)}`].icon : KIND_ICON[layer.kind];
+      const sign = signOf(layer);
       row.picture.hidden = !!sign; row.mark.hidden = !sign;
       if (sign) { row.mark.replaceChildren(icon(sign)); }
       row.twisty.hidden = layer.kind !== 'group';
@@ -162,17 +184,14 @@ function layerList(app) {
       const row = rows.get(layer.id);
       if (!row) { continue; }
       if (engine.stroke) { draw(); return; }
-      if (row.drawn !== layer.tiles && !KIND_ICON[layer.kind]) {
-        const alone = { ...layer, visible: true, opacity: 1, blend: 'normal', parent: null, mask: null, effects: [], under: new Map() };
-        await engine.prepare({ layers: [alone] });
-        const small = await engine.small(doc, [alone], 96);
+      if (row.drawn !== layer.tiles && !signOf(layer)) {
+        const small = await smallLayer(app, doc, layer);
         if (!small || app.doc !== doc) { return; }
         paintSmall(row.picture, small);
         row.drawn = layer.tiles;
       }
       if (layer.mask && row.drawnMask !== layer.mask.tiles) {
-        await engine.prepare({ layers: [{ ...layer, tiles: new Map(), under: new Map() }] });
-        const small = await engine.small(doc, [], 72, layer.mask);
+        const small = await smallMask(app, doc, layer);
         if (!small || app.doc !== doc) { return; }
         paintSmall(row.maskPicture, small);
         row.drawnMask = layer.mask.tiles;
@@ -210,10 +229,11 @@ function layerSettings(app) {
 /** The row below the list: what one does most often, the rest behind "More". */
 function layerButtons(app) {
   const menu = (text, mark, items) => { const b = el('button.mp-btn', { title: text, 'aria-label': text, 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: () => openMenu(app, b, items(), { end: true }) }, icon(mark)); return b; };
-  return [commandButton(app, 'addLayer'), menu(t('Js.Layer.Adjust'), 'contrast', () => [{ heading: t('Js.Layer.Adjust') }, ...ADJUSTS.map(command => ({ command })), '-', { command: 'addFill' }, { command: 'addImage' }]),
+  return [commandButton(app, 'addLayer'), menu(t('Js.Layer.Adjust'), 'contrast', () => [{ heading: t('Js.Layer.Adjust') }, ...adjustMenu()]),
     commandButton(app, 'addMask'), commandButton(app, 'effects'), commandButton(app, 'groupLayer'), commandButton(app, 'removeLayer'), menu(t('Js.Layer.More'), 'more-horizontal', () => layerMenu(app))];
 }
 export const ADJUSTS = ['adjustLight', 'adjustLevels', 'adjustCurves', 'adjustColour', 'adjustMono'];
+export const adjustMenu = () => [...ADJUSTS.map(command => ({ command })), '-', { command: 'addFill' }, { command: 'addImage' }];
 
 function historyList(app, visible) {
   const list = el('ol.mp-steps', { 'aria-label': t('Js.Panel.History') });
