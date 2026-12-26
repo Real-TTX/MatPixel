@@ -1,13 +1,15 @@
-/* What is open and what is chosen: the pictures with their histories, the tool, the colours. Everything the window can do to a picture is a function here; the parts
-   of the window call them and listen to what changed:
-   pictures  the list, which one is shown, a name     document  the picture shown: its pixels, layers, history, active layer     view  zoom and place
-   tool      the tool or its settings                 colour    the two colours                                                  saving, busy, panels, layout */
+/* What is open and what is chosen: the pictures with their histories, the tool, the colours. The parts of the window call the functions here (and those of edit.js, which change the
+   picture) and listen to what changed:
+   pictures  the list, which one is shown, a name     document  the picture shown: its pixels, layers, history, active layer, selection     view  zoom and place
+   tool      the tool or its settings                 colour    the two colours             session   something is open that waits for "Apply" (below)
+   saving, busy, panels, layout, shown */
 import { Engine } from '../core/engine.js';
 import { History } from '../core/history.js';
 import * as d from '../core/document.js';
 import * as v from '../core/view.js';
-import { openPicture, savePicture, usePacker } from '../core/io.js';
+import { openFile, openPicture, savePicture, usePacker } from '../core/io.js';
 import { toNumber } from '../core/color.js';
+import { ALIGNS, FORMS } from '../core/draw.js';
 import { t } from './texts.js';
 import { later } from './dom.js';
 
@@ -15,14 +17,40 @@ const KEEP = 'mp-tools', LAYOUT = 'mp-layout';
 export const newId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
-export const TOOLS = ['brush', 'eraser', 'pipette', 'hand'];
 export const MAX_SIZE = 1000;
+/** Every tool with its settings: [start, least, most] of a number, a list of words (the first is the start), true or false, or a text. */
+export const SETTINGS = {
+  move: {},
+  select: { form: ['rect', 'ellipse', 'lasso', 'wand'], op: ['replace', 'add', 'subtract', 'intersect'], feather: [0, 0, 100], tolerance: [24, 0, 255], connected: true, all: true },
+  crop: { ratio: ['free', 'keep', '1:1', '3:2', '4:3', '16:9', '9:16'] },
+  brush: { size: [24, 1, MAX_SIZE], hardness: [0.8, 0, 1], opacity: [1, 0.01, 1] },
+  eraser: { size: [60, 1, MAX_SIZE], hardness: [0.8, 0, 1], opacity: [1, 0.01, 1] },
+  clone: { size: [80, 1, MAX_SIZE], hardness: [0.5, 0, 1], opacity: [1, 0.01, 1], aligned: true, all: false },
+  fill: { tolerance: [24, 0, 255], opacity: [1, 0.01, 1], connected: true, all: true },
+  gradient: { form: ['linear', 'radial'], to: ['back', 'none'], opacity: [1, 0.01, 1] },
+  text: { font: 'Inter', size: [72, 4, 2000], bold: false, italic: false, align: ALIGNS, line: [1.2, 0.7, 3] },
+  shape: { form: FORMS, fill: true, stroke: false, width: [6, 1, 300], radius: [0, 0, 1000], points: [5, 3, 20] },
+  pipette: {},
+  hand: {}
+};
+export const TOOLS = Object.keys(SETTINGS);
+
+const startOf = s => (Array.isArray(s) ? s[0] : s);
+/** A setting in its limits, or undefined when it makes no sense. */
+function fitting(kind, value) {
+  if (Array.isArray(kind) && typeof kind[0] === 'number') { return Number.isFinite(value) ? clamp(value, kind[1], kind[2]) : undefined; }
+  if (Array.isArray(kind)) { return kind.includes(value) ? value : undefined; }
+  return typeof value === typeof kind ? value : undefined;
+}
+/** What a problem with a file is called; anything unknown means that it cannot be read. */
+const REASONS = ['unreadable', 'side', 'pixels', 'newer', 'gone', 'away', 'denied'];
+export const reasonOf = e => (REASONS.includes(e.message) ? e.message : 'unreadable');
 
 export class App {
   constructor(canvas, config) {
     this.config = config;
     this.listeners = new Map();
-    this.engine = new Engine(canvas, { on: { zoom: () => this.emit('view'), lost: () => this.emit('card', false), restored: () => this.emit('card', true) } });
+    this.engine = new Engine(canvas, { on: { zoom: () => this.emit('view'), lost: () => { this.session = null; this.emit('session'); this.emit('card', false); }, restored: () => this.emit('card', true) } });
     usePacker();
     this.pictures = [];
     this.picture = null;
@@ -31,17 +59,19 @@ export class App {
     this.panels = true;
     this.floating = false;     // the bars: at the edges like in the other Mat apps, or floating above the picture
     this.tool = 'brush';
-    this.brush = { size: 24, hardness: 0.8, opacity: 1 };
-    this.eraser = { size: 60, hardness: 0.8, opacity: 1 };
+    this.tools = Object.fromEntries(TOOLS.map(name => [name, Object.fromEntries(Object.entries(SETTINGS[name]).map(([key, s]) => [key, startOf(s)]))]));
     this.fore = { r: 20, g: 20, b: 22 };
     this.back = { r: 255, g: 255, b: 255 };
+    /** Something that is open until somebody says "Apply" or goes on with something else: moved pixels, a gradient, a text being written, a filter, the frame of the crop.
+        { apply(), cancel(), leave() — what happens when somebody just goes on (default: apply), passive — undo goes past it, draft — the layer it shows } */
+    this.session = null;
     /** The part of the canvas no panel covers, in its pixels; the window knows it. */
     this.free = () => ({ x: 0, y: 0, w: canvas.width, h: canvas.height });
     this.recall();
     this.tidy = later(4000, () => this.clean());
     this.remember = later(400, () => {
-      const { tool, brush, eraser, fore, back } = this;
-      try { localStorage.setItem(KEEP, JSON.stringify({ tool, brush, eraser, fore, back })); } catch { /* private window: it starts with the defaults next time */ }
+      const { tool, tools, fore, back } = this;
+      try { localStorage.setItem(KEEP, JSON.stringify({ tool, tools, fore, back })); } catch { /* private window: it starts with the defaults next time */ }
     });
   }
 
@@ -53,7 +83,14 @@ export class App {
       this.floating = localStorage.getItem(LAYOUT) === 'floating';
       const kept = JSON.parse(localStorage.getItem(KEEP) || '{}');
       if (TOOLS.includes(kept.tool)) { this.tool = kept.tool; }
-      for (const name of ['brush', 'eraser']) { for (const key of ['size', 'hardness', 'opacity']) { if (Number.isFinite(kept[name]?.[key])) { this[name][key] = kept[name][key]; } } }
+      for (const name of TOOLS) {
+        for (const [key, kind] of Object.entries(SETTINGS[name])) {
+          // before there were more tools the brush and the eraser stood on the top level
+          const value = fitting(kind, (kept.tools || kept)[name]?.[key]);
+          if (value !== undefined) { this.tools[name][key] = value; }
+        }
+      }
+      this.tools.select.op = 'replace';
       for (const name of ['fore', 'back']) { if (['r', 'g', 'b'].every(c => Number.isFinite(kept[name]?.[c]))) { this[name] = kept[name]; } }
     } catch { /* the defaults */ }
   }
@@ -67,11 +104,34 @@ export class App {
     try { return await run(); } finally { this.busy--; this.emit('busy'); }
   }
 
+  // ---- something open -----------------------------------------------------------------------------------------------------
+
+  begin(session) { this.settle(); this.session = session; this.emit('session'); return session; }
+
+  /** Ends what is open, because somebody goes on with something else. */
+  settle() {
+    const { session } = this;
+    if (!session) { return; }
+    this.session = null;
+    (session.leave || session.apply).call(session);
+    this.emit('session');
+  }
+
+  apply() {
+    const { session } = this;
+    if (session) { this.session = null; session.apply(); this.emit('session'); }
+  }
+
+  cancel() {
+    const { session } = this;
+    if (session) { this.session = null; session.cancel(); this.emit('session'); }
+  }
+
   // ---- pictures ------------------------------------------------------------------------------------------------------------
 
-  /** Takes a document in and shows it. kept: what drafts.js knows of it from before. */
+  /** Takes a document in and shows it. kept: what drafts.js knows of it from before. saved and exported: the revision a file has. */
   async add(doc, name, step, kept = {}) {
-    const picture = { id: newId(), name, view: null, history: new History(doc, step), exported: 0, ...kept };
+    const picture = { id: newId(), name, view: null, history: new History(doc, step), exported: 0, saved: 0, file: null, ...kept };
     this.pictures.push(picture);
     await this.select(picture);
     return picture;
@@ -87,7 +147,7 @@ export class App {
 
   async select(picture) {
     if (this.picture === picture) { return; }
-    if (this.picture) { this.engine.cancelStroke(); this.picture.view = this.engine.view; }
+    if (this.picture) { this.settle(); this.engine.cancelStroke(); this.picture.view = this.engine.view; }
     this.picture = picture;
     this.emit('pictures'); this.emit('document');
     if (!picture) { this.engine.show(null); return; }
@@ -100,6 +160,7 @@ export class App {
   }
 
   async close(picture = this.picture) {
+    if (picture === this.picture) { this.cancel(); }
     const i = this.pictures.indexOf(picture);
     if (i < 0) { return; }
     this.pictures.splice(i, 1);
@@ -117,8 +178,13 @@ export class App {
     this.emit('pictures'); this.emit('changed');
   }
 
-  /** Opens files, each as a picture of its own or as layers of the open one. Gives the problems: [{ name, reason }]. */
+  /** Would something be lost if a picture went? */
+  isUnsaved(picture) { const { revision } = picture.history; return revision !== picture.saved && revision !== picture.exported; }
+
+  /** Opens files, each as a picture of its own or as a layer of the open one. A file may bring where it comes from (file.source, for saving into it again) and how to get
+      a PNG of it when the browser cannot read it (file.asPng). Gives the problems: [{ name, reason }]. */
   open(files, { asLayer = false } = {}) {
+    this.settle();
     return this.work(async () => {
       const problems = [];
       for (const file of files) {
@@ -126,35 +192,42 @@ export class App {
         const target = asLayer ? this.picture : null;
         try {
           if (target) {
-            const { tiles } = await openPicture(file, target.history.doc);
+            const tiles = await this.reading(file, async f => {
+              const read = await openFile(f, name);
+              if (read.doc.width === target.history.doc.width && read.doc.height === target.history.doc.height && read.doc.layers.length === 1) { return read.doc.layers[0].tiles; }
+              const flat = read.doc.layers.length > 1 || read.own ? new File([await savePicture(this.engine, read.doc, { type: 'image/png' })], f.name) : f;
+              return (await openPicture(flat, target.history.doc)).tiles;
+            });
             if (this.picture !== target) { continue; }
             this.commit(d.addLayer(this.doc, d.makeLayer({ name: name || this.nextName(), tiles })), { text: t('Js.Step.Image'), icon: 'image-plus' });
           } else {
-            const { width, height, tiles } = await openPicture(file);
-            await this.add(d.makeDocument(width, height, [d.makeLayer({ name: t('Js.Layer.Background'), tiles })]), name || t('Js.Picture.Untitled'), { text: t('Js.Step.Open'), icon: 'folder-open' });
+            const { doc, own, lost } = await this.reading(file, f => openFile(f, t('Js.Layer.Background')));
+            await this.add(doc, name || t('Js.Picture.Untitled'), { text: t('Js.Step.Open'), icon: 'folder-open' }, { file: own ? file.source || null : null });
             this.changed();
+            if (lost) { window.MatUi.toast(t('Js.Open.Lost'), { tone: 'info' }); }
           }
-        } catch (e) { problems.push({ name: file.name || t('Js.Picture.Untitled'), reason: ['unreadable', 'side', 'pixels'].includes(e.message) ? e.message : 'unreadable' }); }
+        } catch (e) { console.warn('open', e); problems.push({ name: file.name || t('Js.Picture.Untitled'), reason: reasonOf(e) }); }
       }
       return problems;
     });
   }
 
-  /** The picture as a file. */
-  export({ type, quality }) {
-    const { picture, doc } = this, { revision } = this.history;
-    return this.work(async () => {
-      const blob = await savePicture(this.engine, doc, { type, quality });
-      picture.exported = revision;
-      return blob;
-    });
+  async reading(file, read) {
+    try { return await read(file); } catch (e) {
+      if (e.message !== 'unreadable' || !file.asPng) { throw e; }
+      return read(new File([await file.asPng()], file.name, { type: 'image/png' }));
+    }
   }
 
   // ---- steps -----------------------------------------------------------------------------------------------------------------
 
-  /** A step of the history. rect: the part of the picture that changed, when it is known. */
-  commit(doc, step, rect = null) {
-    if (!this.history.commit(doc, step)) { this.engine.show(this.doc); return false; }
+  /** A step of the history. rect: the part of the picture that changed, when it is known. key: a value that is still being changed – the next step with the same key within
+      a second goes on with this one. */
+  commit(doc, step, rect = null, key = null) {
+    const { history } = this, last = history.last;
+    const goesOn = key && last?.key === key && performance.now() - last.at < 1000 && last.entry === history.entries[history.index] && history.amend(doc);
+    if (!goesOn && !history.commit(doc, step)) { this.engine.show(this.doc); return false; }
+    history.last = { key, at: performance.now(), entry: history.entries[history.index] };
     this.engine.show(doc, rect);
     this.changed();
     return true;
@@ -169,18 +242,21 @@ export class App {
   redo() { return this.go(this.history.index + 1); }
 
   async go(index) {
+    // what is open is the last thing somebody did
+    if (this.session && !this.session.passive) { this.cancel(); return; }
+    this.cancel();
     const { history } = this;
     this.engine.cancelStroke();
-    if (!history.goTo(index)) { return; }
+    if (!history.goTo(index)) { this.emit('document'); return; }
     const { doc } = history;
     this.changed();
     await this.engine.prepare(doc);
-    if (this.doc === doc) { this.engine.show(doc); }
+    if (this.doc === doc && !this.session) { this.engine.show(doc); }
   }
 
   /** Memory: packs what only the history needs and lets go of what nobody needs. */
   async clean() {
-    if (this.engine.stroke) { this.tidy(); return; }
+    if (this.engine.stroke || (this.session && !this.session.passive)) { this.tidy(); return; }
     const needed = new Set();
     for (const p of this.pictures) { for (const s of p.history.reachable()) { needed.add(s); } }
     if (!this.engine.gpu.lost) { this.engine.gpu.sweep(needed); }
@@ -193,33 +269,13 @@ export class App {
     for (let n = this.doc.layers.length; ; n++) { const name = t('Js.Layer.Numbered', n + 1); if (!this.doc.layers.some(l => l.name === name)) { return name; } }
   }
 
-  activate(id) {
-    const doc = d.activate(this.doc, id);
-    if (doc === this.doc) { return; }
+  activate(id, onMask = false) {
+    if (d.activate(this.doc, id, onMask) === this.doc) { return; }
+    this.settle();
+    const doc = d.activate(this.doc, id, onMask);
     this.history.replace(doc);
     this.engine.show(doc);
     this.emit('document'); this.emit('changed');
-  }
-
-  addLayer() { this.commit(d.addLayer(this.doc, d.makeLayer({ name: this.nextName() })), { text: t('Js.Step.AddLayer'), icon: 'plus' }); }
-  duplicateLayer() { this.commit(d.duplicateLayer(this.doc, this.doc.active, t('Js.Layer.Copy', this.layer.name).slice(0, 80)), { text: t('Js.Step.DuplicateLayer'), icon: 'copy-plus' }); }
-  removeLayer() { this.commit(d.removeLayer(this.doc, this.doc.active), { text: t('Js.Step.RemoveLayer'), icon: 'trash' }); }
-  moveLayer(id, to) { this.commit(d.moveLayer(this.doc, id, to), { text: t('Js.Step.MoveLayer'), icon: 'layers' }); }
-
-  /** Can the active layer go into the one below? Both have to be seen, or something would vanish or appear. */
-  get canMerge() {
-    if (!this.doc) { return false; }
-    const i = d.indexOf(this.doc, this.doc.active);
-    return i > 0 && this.doc.layers[i].visible && this.doc.layers[i - 1].visible;
-  }
-
-  mergeLayer() { if (this.canMerge) { this.commit(this.engine.merge(this.doc, this.doc.active), { text: t('Js.Step.Merge'), icon: 'merge' }); } }
-
-  setLayer(id, props) {
-    const step = 'visible' in props ? { text: props.visible ? t('Js.Step.ShowLayer') : t('Js.Step.HideLayer'), icon: props.visible ? 'eye' : 'eye-off' }
-      : 'opacity' in props ? { text: t('Js.Step.Opacity'), icon: 'droplet' }
-        : 'blend' in props ? { text: t('Js.Step.Blend'), icon: 'blend' } : { text: t('Js.Step.RenameLayer'), icon: 'layers' };
-    this.commit(d.setLayer(this.doc, id, props), step);
   }
 
   // ---- view ----------------------------------------------------------------------------------------------------------------------
@@ -255,14 +311,34 @@ export class App {
 
   // ---- tool and colours ---------------------------------------------------------------------------------------------------------------
 
-  setTool(tool) { this.tool = tool; this.emit('tool'); this.remember(); }
+  setTool(tool) {
+    if (this.tool !== tool) { this.settle(); }
+    this.tool = tool; this.emit('tool'); this.remember();
+  }
 
-  /** The settings of the brush or the eraser, whichever is chosen; null for the other tools. */
-  get settings() { return this.tool === 'brush' ? this.brush : this.tool === 'eraser' ? this.eraser : null; }
+  /** The settings of the brush, the eraser or the clone stamp, whichever is chosen; null for the other tools. */
+  get settings() { return SETTINGS[this.tool].hardness ? this.tools[this.tool] : null; }
 
-  setSetting(key, value) {
-    if (!this.settings || !Number.isFinite(value)) { return; }
-    this.settings[key] = key === 'size' ? clamp(Math.round(value), 1, MAX_SIZE) : clamp(value, key === 'opacity' ? 0.01 : 0, 1);
+  /** The layer whose text or form the settings and the colours belong to at the moment (its tool is chosen), or null. */
+  get subject() {
+    const layer = this.session?.draft || this.layer;
+    return layer && ((layer.kind === 'text' && this.tool === 'text') || (layer.kind === 'shape' && this.tool === 'shape')) ? layer : null;
+  }
+
+  /** What the bar with the settings shows. */
+  get shown() {
+    const { subject } = this, own = this.tools[this.tool];
+    if (subject?.kind === 'text') { return { ...own, ...subject.text }; }
+    if (subject?.kind === 'shape') { const { shape } = subject; return { ...own, ...shape, fill: !!shape.fill, stroke: !!shape.stroke }; }
+    return own;
+  }
+
+  /** live: the slider is still moving. */
+  setSetting(key, value, live = false) {
+    const kind = SETTINGS[this.tool][key], fits = kind === undefined ? undefined : fitting(kind, key === 'size' && this.settings ? Math.round(value) : value);
+    if (fits === undefined) { return; }
+    this.tools[this.tool][key] = fits;
+    if (this.subject) { this.emit('setting', { key, value: fits, live }); }
     this.emit('tool'); this.remember();
   }
 

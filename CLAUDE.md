@@ -4,13 +4,14 @@ Guidance for working in this repository. Keep it in sync with the code: update i
 
 ## What MatPixel is
 
-An **image editor with layers in the browser** (as direct as Paint.NET, but modern), self-hosted: open a picture, paint on layers, mix them, export PNG or JPG. The editor (`/Editor`) needs **no
+An **image editor with layers in the browser** (as direct as Paint.NET, but modern), self-hosted: open a picture, select, paint, write, adjust, save it as `.matpixel`, export PNG, JPG, WebP, PSD or OpenRaster. The editor (`/Editor`) needs **no
 account** and the pictures **never leave the device**: the server delivers the page, its scripts and the accounts for the administration, nothing else. Developing photos (light, colour, sky, looks) belongs to
 **MatPhoto**, cards and flyers to **MatCan**, app screens to **MatFig**.
 
-**`docs/PLAN.md` is the build plan** (German): decisions, measurements, stages. **Stage 1 (the core and the window) is done**; next are selection, text, shapes, adjustments, `.matpixel`, PSD and the desktop
-app (stage 2), then the connections, local AI, iPhone and iPad. Do not start a stage without the owner's word. One editor for everything: the desktop app and the iOS app will show this web editor in a
-WebView, so nothing in `core/` or `ui/` may need the server.
+**`docs/PLAN.md` is the build plan** (German): decisions, measurements, stages. **Stages 1 (core and window) and 2 (version 1 without an account: selection, text, shapes, adjustments, effects, `.matpixel`,
+PSD, OpenRaster, the desktop app) are done**; next are the connections (server, MatCloud, MatPhoto), local AI, iPhone and iPad. Do not start a stage without the owner's word. One editor for everything:
+**MatPixelDesktop** (repository of its own, this one is its submodule) shows this web editor in a WebView, later the iOS app too. So nothing in `core/` or `ui/` may need the server, and the pages `Editor.cshtml` and
+`_LayoutEditor.cshtml` get no new Razor expressions without telling the desktop app (it fills them without Razor). What the two say to each other: `docs/HOST.md`.
 
 Part of the Mat family on **MatPlatform 2.6** (contract 2, MatDesign `docs/APP-MODEL.md`): it **consumes** `identity.oidc` (MatIdentity, optional), provides nothing, and **contributes** the launcher MatPixel
 (New picture) and the admin widget Active users.
@@ -24,11 +25,15 @@ Stack: ASP.NET Core on **.NET 10**, C#, **Razor Pages**, EF Core + **PostgreSQL*
 - **Build:** `dotnet build MatPixel.slnx` (SDK 10, `global.json`). Expected: 0 warnings, 0 errors. Stop a running app first (it locks its own exe).
 - **Tests (.NET):** `dotnet test`. The tests that need PostgreSQL run when `MATPIXEL_TEST_DB` is set (an administrator connection string); each test creates and drops a database of its own. `TextCatalogTests`
   checks that every text key of the code exists in English and German (write keys as full literals, JS keys start with `Js.`), `IconTests` that every icon name is in a sprite.
-- **Tests (JS):** `node --test "tests/js/*.test.js"` (Node 22+, no packages; keep the quotes): blend modes, colours, document, snapshots, strokes, tiles, view, the file list of the service worker.
+- **Tests (JS):** `node --test "tests/js/*.test.js"` (Node 22+, no packages; keep the quotes): blend modes, adjustments, colours, document, masks, matrices, snapshots, strokes, tiles, view, files (ZIP, PNG, OpenRaster,
+  `.matpixel`, PSD), the file list of the service worker.
 - **In the browser** (`playwright-core` through `NODE_PATH`, **Playwright's headless shell, never the installed Edge or Chrome**; helpers in `tests/e2e/lib.js`; console errors, page errors, CSP violations and
   failed requests count as failures; `--gpu` uses the real graphics card, else the software one):
   - `node tests/e2e/gpu.js <address>`: the graphics card against the JavaScript reference (every blend mode, strokes, merging, packing, undo).
-  - `node tests/e2e/flow.js <address> [--gpu] [--out <folder>] [part …]`: the way through the editor in parts (start, paint, layers, colours, photo, files, floating, phone); no account, any database.
+  - `node tests/e2e/gpu-layers.js <address>`: the same for groups, masks, adjustments, effects, filters, warping.
+  - `node tests/e2e/flow.js <address> [--gpu] [--out <folder>] [part …]`: the way through the editor in parts (start, paint, layers, selection, move, text, shapes, adjust, masks, sizes, save, stamp, formats, handles, colours, photo,
+    files, floating, phone); no account, any database. `handles` needs a browser with a folder of its own (`launchKeeping`): a private context of Chromium crashes when it reads a stored file handle.
+  - `node tests/e2e/host.js <address>`: the editor inside an app (`docs/HOST.md`), with a small host in Node.
   - `node tests/e2e/speed.js <address> [layers …]`: whole frames with 24 MP; the goal is 95 % below 16.7 ms (docs/PLAN.md, section 3). `speed-page.js` is the function itself, for a WebView2 or WKWebView.
     Eight layers need about 2.5 GB of free memory.
   - `node tests/e2e/screens.js <address>`: the pictures of the README and of the start page (`docs/images`, `wwwroot/img/landing-editor.webp`). Look at every picture before committing it.
@@ -50,10 +55,11 @@ src/MatPixel
   Platform/, MatPlatform/    MatPixelPlatform (the description) and the copy of the shared package (never edit)
   Pages/                     Index (start page), Editor (_LayoutEditor: the whole window), Account/, Admin/, About
   Resources/Texts/           the text catalog (en + de); Js*.json are the texts of the JS modules
-  wwwroot/js/pixel/          the editor: core/, ui/, workers/, editor.js – docs/EDITOR.md describes every module
+  wwwroot/js/pixel/          the editor: core/, ui/ (ui/tools/), workers/, editor.js – docs/EDITOR.md describes every module
+  wwwroot/lib/, fonts/       ag-psd, UTIF, pako and the fonts of the text tool: unchanged, with versions and licences
   wwwroot/css/               app.css (pages), editor.css (the editor: docked, narrow, phone, floating)
   wwwroot/sw.js              service worker: the shell of the editor for offline use
-tests/MatPixel.Tests, tests/js, tests/e2e        docs/ PLAN.md, EDITOR.md, images/, mockups/, logo/
+tests/MatPixel.Tests, tests/js, tests/e2e        docs/ PLAN.md, EDITOR.md, HOST.md, images/, mockups/, logo/
 tools/                       icons.js, app-icons.js, shell.js
 ```
 
@@ -64,7 +70,9 @@ tools/                       icons.js, app-icons.js, shell.js
 - Pixels are RGBA8 with **colours times alpha**, mixed in sRGB like in Paint.NET.
 - **Every frame counts:** nothing in a frame may wait for the graphics card (`readPixels` into memory, `finish`); pixels come back through `Gpu.readLater`. Decoding, encoding and packing belong into a worker.
 - The graphics card may lose its memory at any time: `forget()` and the event `card` handle it; new resources are made in `Gpu.start()`.
-- A blend mode exists twice (GLSL and JavaScript); `gpu.js` of the browser tests compares them.
+- A blend mode, an adjustment and an effect exist twice (GLSL and JavaScript); `gpu.js` and `gpu-layers.js` compare them.
+- What is not finished yet is a session (`app.session`); whatever begins something else calls `app.settle()` first.
+- **What comes from a file may be anything:** it goes through `clean…`/`restore` before it is used.
 - Every command is one entry in `ui/commands.js`; no key is handled elsewhere (except Space, Alt and Shift of the pointer).
 
 ## Conventions

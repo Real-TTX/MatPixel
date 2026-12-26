@@ -25,7 +25,8 @@
     { "name": "New picture / Neues Bild", "short_name": "New", "url": "/Editor?new=1", "icons": [{ "src": "/img/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
   ],
   "file_handlers": [
-    { "action": "/Editor", "accept": { "image/png": [".png"], "image/jpeg": [".jpg", ".jpeg"], "image/webp": [".webp"], "image/gif": [".gif"], "image/bmp": [".bmp"], "image/avif": [".avif"] } }
+    { "action": "/Editor", "accept": { "image/png": [".png"], "image/jpeg": [".jpg", ".jpeg"], "image/webp": [".webp"], "image/gif": [".gif"], "image/bmp": [".bmp"], "image/avif": [".avif"], "image/tiff": [".tif", ".tiff"],
+      "application/x-matpixel": [".matpixel"], "image/vnd.adobe.photoshop": [".psd"], "image/openraster": [".ora"] } }
   ],
   "launch_handler": { "client_mode": ["focus-existing", "auto"] }
 }

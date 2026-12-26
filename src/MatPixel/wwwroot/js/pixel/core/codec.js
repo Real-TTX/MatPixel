@@ -6,12 +6,13 @@ async function through(bytes, stream) {
   return new Uint8Array(await out.arrayBuffer());
 }
 
-/** a ^ b into a new array; both have the same length, a multiple of four. */
+/** a ^ b into a new array; both have the same length. */
 export function difference(a, b) {
-  const out = new Uint32Array(a.byteLength >> 2);
-  const x = new Uint32Array(a.buffer, a.byteOffset, out.length), y = new Uint32Array(b.buffer, b.byteOffset, out.length);
-  for (let i = 0; i < out.length; i++) { out[i] = x[i] ^ y[i]; }
-  return new Uint8Array(out.buffer);
+  const out = new Uint8Array(a.byteLength), words = a.byteLength >> 2;
+  const x = new Uint32Array(a.buffer, a.byteOffset, words), y = new Uint32Array(b.buffer, b.byteOffset, words), z = new Uint32Array(out.buffer, 0, words);
+  for (let i = 0; i < words; i++) { z[i] = x[i] ^ y[i]; }
+  for (let i = words * 4; i < out.length; i++) { out[i] = a[i] ^ b[i]; }
+  return out;
 }
 
 export const pack = (bytes, against = null) => through(against ? difference(bytes, against) : bytes, new CompressionStream('deflate-raw'));
@@ -21,8 +22,12 @@ export async function unpack(packed, against = null) {
   return against ? difference(bytes, against) : bytes;
 }
 
-/** The one colour of a tile as a number (RGBA, little endian), or null when it has more than one. */
-export function uniform(bytes) {
+/** The one colour of a tile as a number (RGBA, little endian; of a mask its value), or null when it has more than one. */
+export function uniform(bytes, channels = 4) {
+  if (channels === 1) {
+    for (let i = 1; i < bytes.length; i++) { if (bytes[i] !== bytes[0]) { return null; } }
+    return bytes[0];
+  }
   const words = new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 2);
   const first = words[0];
   for (let i = 1; i < words.length; i++) { if (words[i] !== first) { return null; } }

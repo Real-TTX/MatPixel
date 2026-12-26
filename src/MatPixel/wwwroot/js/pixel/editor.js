@@ -1,12 +1,20 @@
 /* The page /Editor: puts the canvas, the bars and the panels together. docs/EDITOR.md describes the parts. */
 import { App } from './ui/app.js';
-import { fileBar, greeting, optionsBar, outBar, picturesBar, toolBar, zoomBar } from './ui/bars.js';
+import { fileBar, greeting, outBar, picturesBar, toolBar, zoomBar } from './ui/bars.js';
+import { startCards } from './ui/card.js';
 import { colourPanel } from './ui/colour.js';
+import { contextBar } from './ui/context.js';
 import { layersPanel } from './ui/layers.js';
-import { newPicture, tell } from './ui/dialogs.js';
+import { newPicture } from './ui/dialogs.js';
 import { Drafts } from './ui/drafts.js';
-import { startKeys } from './ui/keys.js';
+import { startFonts } from './ui/fonts.js';
+import { Host } from './ui/host.js';
+import { isTyping, startKeys } from './ui/keys.js';
+import { optionsBar } from './ui/options.js';
+import { Overlay } from './ui/overlay.js';
 import { startPointer } from './ui/pointer.js';
+import { fromHandle, paste, reload, startClipboard, tell } from './ui/save.js';
+import { makeTools } from './ui/tools/index.js';
 import { startTheme } from './ui/theme.js';
 import { el, icon } from './ui/dom.js';
 import { t } from './ui/texts.js';
@@ -15,8 +23,9 @@ import { panBy } from './core/view.js';
 const root = document.getElementById('mp-editor');
 const config = JSON.parse(document.getElementById('mp-config').textContent);
 const canvas = el('canvas.mp-canvas', { tabIndex: 0, role: 'img', 'aria-label': t('Js.Canvas.Label') });
-/** What several parts of the window share: which of the two colours is being changed, whether the last hand was on a pointer, the panels that make way for the brush. */
-const state = { colour: 'fore', pointer: false, veil: null };
+/** What several parts of the window share. colour: which of the two is being changed   pointer: the last hand was on a pointer, touch: it was a finger   acting: something is being drawn
+    veil: the panels make way for the brush   after: what a tool does when the pointer lets go   sourcing: the next press says where the clone stamp takes from */
+const state = { colour: 'fore', pointer: false, touch: false, acting: false, veil: null, after: null, sourcing: false };
 
 const stage = el('div.mp-stage', {}, canvas);
 root.append(stage);
@@ -32,6 +41,8 @@ function start() {
   const app = new App(canvas, config);
   window.matpixel = app;     // for the checks (tests/e2e) and the desktop app
   app.waiting = true;
+  app.host = config.host ? new Host(app, config.host) : null;
+  startClipboard(app);
 
   const wide = matchMedia('(min-width: 1100px)'), phone = matchMedia('(max-width: 759px)');
 
@@ -51,11 +62,17 @@ function start() {
     }
   };
   const side = el('div.mp-side', {}, colourPanel(app, state), layersPanel(app));
-  const file = fileBar(app), pictures = picturesBar(app), out = outBar(app, sheets), tools = toolBar(app, state, sheets), options = optionsBar(app), zoom = zoomBar(app);
+  let tool = null;
+  const overlay = new Overlay(app, canvas, o => tool[app.tool].paint?.(o));
+  tool = makeTools(app, state, { redraw: () => overlay.draw(), overlay, stage });
+  const file = fileBar(app), pictures = picturesBar(app), out = outBar(app, sheets), tools = toolBar(app, state, sheets), options = optionsBar(app, state), zoom = zoomBar(app);
   const back = el('button.mat-btn.mat-btn--secondary.mp-back', { hidden: true, onclick: () => app.setPanels(true) }, icon('eye'), t('Js.Panels.Show'));
   const drop = el('div.mp-drop', { hidden: true, 'aria-hidden': 'true' }, el('div.mp-drop__zone', { 'data-drop': 'open' }, icon('folder-open'), el('span', {}, t('Js.Drop.Open'))), el('div.mp-drop__zone', { 'data-drop': 'layer' }, icon('image-plus'), el('span', {}, t('Js.Drop.Layer'))));
   root.append(greeting(app), el('header.mp-head', {}, file, pictures, zoom, out), options, tools, side, back, drop);
-  startPointer(app, canvas, state);
+  stage.append(contextBar(app, state));
+  startCards(app, stage);
+  startPointer(app, canvas, state, tool);
+  startFonts(app);
   startKeys(app, state);
   startTheme(app, root);
 
@@ -66,6 +83,7 @@ function start() {
   // the canvas changes its size with the arrangement; when it does not, the free part still did
   app.on('layout', () => { arrange(); if (app.picture?.fitted) { app.fit(); } });
   arrange();
+  app.on('card-moved', () => { if (phone.matches && app.picture?.fitted) { app.fit(); } });
   app.on('busy', () => { root.setAttribute('aria-busy', String(app.busy > 0)); });
   app.on('card', ok => { if (!ok) { window.MatUi.toast(t('Js.Card.Lost'), { tone: 'warning' }); } });
 
@@ -83,7 +101,10 @@ function start() {
       if (shown(tools)) { left = at(tools).right - r.left + 16; }
       if (wide.matches && shown(side)) { right = at(side).left - r.left - 16; }
     }
-    if (app.panels && phone.matches && shown(side)) { bottom = side.getBoundingClientRect().top - r.top - gap; }
+    if (app.panels && phone.matches) {
+      // a sheet or a card at the bottom covers a part of the picture
+      for (const node of [side, stage.querySelector('.mp-card')]) { if (node && shown(node)) { bottom = Math.min(bottom, node.getBoundingClientRect().top - r.top - gap); } }
+    }
     const z = canvas.width / r.width;
     return { x: left * z, y: top * z, w: Math.max(40, right - left) * z, h: Math.max(40, bottom - top) * z };
   };
@@ -134,16 +155,18 @@ function start() {
   window.addEventListener('drop', async e => {
     if (!hasFiles(e)) { return; }
     e.preventDefault();
-    const asLayer = e.target.closest?.('.mp-drop__zone')?.dataset.drop === 'layer', files = [...e.dataTransfer.files];
+    const asLayer = e.target.closest?.('.mp-drop__zone')?.dataset.drop === 'layer', files = [...e.dataTransfer.files], items = [...e.dataTransfer.items].filter(i => i.kind === 'file');
     hide();
-    tell(await app.open(files, { asLayer }));
+    // a .matpixel that was dropped can be saved into again, where the browser lets it (asked for at once: later the items are empty)
+    const handles = !app.host && items[0]?.getAsFileSystemHandle ? await Promise.all(items.map(i => i.getAsFileSystemHandle().catch(() => null))) : [];
+    tell(await app.open(await Promise.all(files.map((f, i) => (handles[i]?.kind === 'file' && /\.matpixel$/i.test(f.name) ? fromHandle(handles[i]) : f))), { asLayer }));
   });
-  document.addEventListener('paste', async e => {
+  document.addEventListener('paste', e => {
+    if (document.querySelector('dialog[open]') || isTyping(e.target)) { return; }
     const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
-    if (!files.length || document.querySelector('dialog[open]')) { return; }
     e.preventDefault();
-    // a picture from the clipboard is called "image.png" by every browser: no name at all
-    tell(await app.open(files.map(f => new File([f], '', { type: f.type })), { asLayer: !!app.doc }));
+    // the app around the editor knows better what is on the clipboard
+    paste(app, app.host ? null : files);
   });
 
   // ---- the pictures of the last time ---------------------------------------------------------------------------------------------------
@@ -153,7 +176,20 @@ function start() {
   app.ready = drafts.start().catch(e => console.warn('drafts', e)).then(() => {
     app.waiting = false;
     app.emit('pictures');
-    window.launchQueue?.setConsumer(async ({ files }) => { if (files?.length) { tell(await app.open(await Promise.all(files.map(f => f.getFile())))); } });
+    window.launchQueue?.setConsumer(async ({ files }) => { if (files?.length) { tell(await app.open(await Promise.all(files.map(fromHandle)))); } });
+    app.host?.listen({
+      async open({ files }) {
+        const there = f => app.pictures.find(p => p.file?.kind === 'host' && p.file.id === f.id), open = files.filter(there), more = files.filter(f => !there(f));
+        if (more.length) { try { tell(await app.open(await app.host.load(more))); } catch (e) { tell([{ name: more[0].name, reason: e.message }]); } }
+        if (open.length) { await app.select(there(open.at(-1))); }
+      },
+      new() { app.settle(); newPicture(app); },
+      async paste() { const blob = await app.host.clipboard(); if (blob) { tell(await app.open([new File([blob], '', { type: 'image/png' })])); } },
+      changed: ({ file }) => reload(app, file),
+      theme: ({ theme }) => window.MatUi.theme.set(theme),
+      async close() { app.settle(); await drafts.finish(); await app.host.closed(); }
+    });
+    app.host?.state();
     if (new URLSearchParams(location.search).has('new')) { history.replaceState(null, '', location.pathname); newPicture(app); }
     root.dataset.ready = 'true';
   });

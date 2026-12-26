@@ -18,16 +18,34 @@ const inToolkit = new Set([...toolkit.matchAll(/<symbol id="mat-i-([a-z0-9-]+)"/
 const own = {
   // the app: a picture that dissolves into pixels – the motif of branding/icon.svg as a line icon
   matpixel: "<path d='M5 3h15a1 1 0 0 1 1 1v5h-5v5h-5v5H4a1 1 0 0 1-1-1V5a2 2 0 0 1 2-2Z'/><circle cx='8' cy='8' r='1.2'/><path d='M19 14h2v2h-2zM14 19h2v2h-2zM20 20h1v1h-1z'/>",
+  // a square that fades from one side to the other, and from the middle outwards
+  gradient: "<rect x='3' y='3' width='18' height='18' rx='2'/><g fill='currentColor' stroke='none'><path d='M4 4h4v16H4z'/><path fill-opacity='.55' d='M8 4h4v16H8z'/><path fill-opacity='.2' d='M12 4h4v16h-4z'/></g>",
+  'gradient-radial': "<rect x='3' y='3' width='18' height='18' rx='2'/><g fill='currentColor' stroke='none'><circle cx='12' cy='12' r='3'/><circle fill-opacity='.35' cx='12' cy='12' r='5.5'/><circle fill-opacity='.15' cx='12' cy='12' r='8'/></g>",
+  'flip-h': "<path d='M12 3v2M12 9v2M12 15v2M12 21v.01M8 7v10H3zM16 7v10h5z'/>",
+  'flip-v': "<path d='M3 12h2M9 12h2M15 12h2M21 12h.01M7 8h10V3zM7 16h10v5z'/>",
+  // the four ways a new selection meets the old one
+  'op-replace': "<rect x='5' y='5' width='14' height='14' rx='1.5'/>",
+  'op-add': "<path d='M5 3.5h9A1.5 1.5 0 0 1 15.5 5v3.5H19a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 8.5 19v-3.5H5A1.5 1.5 0 0 1 3.5 14V5A1.5 1.5 0 0 1 5 3.5Z'/>",
+  'op-subtract': "<path d='M8.5 15.5H5A1.5 1.5 0 0 1 3.5 14V5A1.5 1.5 0 0 1 5 3.5h9A1.5 1.5 0 0 1 15.5 5v3.5H10A1.5 1.5 0 0 0 8.5 10z'/><path d='M20.5 12v.01M20.5 16v.01M20.5 20.5v.01M16 20.5v.01M12 20.5v.01'/>",
+  'op-intersect': "<rect x='8.5' y='8.5' width='7' height='7'/><path d='M4 4v.01M8 4v.01M12 4v.01M4 8v.01M4 12v.01M20 12v.01M20 16v.01M20 20v.01M16 20v.01M12 20v.01'/>",
+  // grains
+  noise: "<path d='M5 5v.01M10 4v.01M15 6v.01M20 4v.01M7 9v.01M12 10v.01M18 10v.01M4 13v.01M9 14v.01M15 14v.01M20 15v.01M6 19v.01M11 18v.01M16 20v.01M20 20v.01'/>",
 };
 
 // The name in MatPixel (mat-i-<name>) → the name in the library (mat-il-<name>), by what the editor uses them for.
 const groups = [
   ['Tools', {
-    brush: 'brush', eraser: 'eraser', pipette: 'pipette', hand: 'hand',
+    brush: 'brush', eraser: 'eraser', pipette: 'pipette', hand: 'hand', move: 'move', stamp: 'stamp', gradient: null, 'gradient-radial': null,
+    'square-dashed': 'square-dashed', 'circle-dashed': 'circle-dashed', lasso: 'lasso', wand: 'wand', deselect: 'circle-slash', 'op-replace': null, 'op-add': null, 'op-subtract': null, 'op-intersect': null,
+    square: 'square', triangle: 'triangle', slash: 'slash', 'arrow-up-right': 'arrow-up-right',
   }],
   ['Layers and colour', {
     'image-plus': 'image-plus', 'copy-plus': 'copy-plus', merge: 'fold-vertical', swap: 'arrow-left-right', grip: 'grip-vertical', unlock: 'lock-open', history: 'rotate-ccw-clock',
-    droplet: 'droplet', blend: 'blend',
+    droplet: 'droplet', blend: 'blend', 'folder-plus': 'folder-plus', ungroup: 'ungroup', mask: 'venetian-mask',
+  }],
+  ['The picture, adjustments and filters', {
+    contrast: 'contrast', levels: 'chart-column-big', spline: 'spline', droplets: 'droplets', feather: 'feather', scan: 'scan', noise: null,
+    'rotate-cw': 'rotate-cw', 'rotate-ccw': 'rotate-ccw', 'flip-h': null, 'flip-v': null, scaling: 'scaling', expand: 'expand',
   }],
   ['View and files', {
     fit: 'scan', maximize: 'maximize-2', minimize: 'minimize-2', keyboard: 'keyboard', 'image-down': 'image-down', 'pen-tool': 'pen-tool', 'hard-drive': 'hard-drive',

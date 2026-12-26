@@ -8,9 +8,12 @@
        comment, message-square, code, sparkles, restore, refresh, smartphone, monitor, cloud, clock, pin.
        The ids of this sprite (in brackets: the Lucide icon an id is made of):
     MatPixel: matpixel
-    Tools: brush, eraser, pipette, hand
+    Tools: brush, eraser, pipette, hand, move, stamp, gradient, gradient-radial, square-dashed, circle-dashed, lasso, wand, deselect (circle-slash),
+      op-replace, op-add, op-subtract, op-intersect, square, triangle, slash, arrow-up-right
     Layers and colour: image-plus, copy-plus, merge (fold-vertical), swap (arrow-left-right), grip (grip-vertical), unlock (lock-open),
-      history (rotate-ccw-clock), droplet, blend
+      history (rotate-ccw-clock), droplet, blend, folder-plus, ungroup, mask (venetian-mask)
+    The picture, adjustments and filters: contrast, levels (chart-column-big), spline, droplets, feather, scan, noise, rotate-cw, rotate-ccw, flip-h,
+      flip-v, scaling, expand
     View and files: fit (scan), maximize (maximize-2), minimize (minimize-2), image-down, pen-tool
   -->
   <symbol id="mat-i-matpixel" viewBox="0 0 24 24"><path d='M5 3h15a1 1 0 0 1 1 1v5h-5v5h-5v5H4a1 1 0 0 1-1-1V5a2 2 0 0 1 2-2Z'/><circle cx='8' cy='8' r='1.2'/><path d='M19 14h2v2h-2zM14 19h2v2h-2zM20 20h1v1h-1z'/></symbol>
@@ -18,6 +21,23 @@
   <symbol id="mat-i-eraser" viewBox="0 0 24 24"><path d='M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21'/><path d='m5.082 11.09 8.828 8.828'/></symbol>
   <symbol id="mat-i-pipette" viewBox="0 0 24 24"><path d='m12 9-8.414 8.414A2 2 0 0 0 3 18.828v1.344a2 2 0 0 1-.586 1.414A2 2 0 0 1 3.828 21h1.344a2 2 0 0 0 1.414-.586L15 12'/><path d='m18 9 .4.4a1 1 0 1 1-3 3l-3.8-3.8a1 1 0 1 1 3-3l.4.4 3.4-3.4a1 1 0 1 1 3 3z'/><path d='m2 22 .414-.414'/></symbol>
   <symbol id="mat-i-hand" viewBox="0 0 24 24"><path d='M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2'/><path d='M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2'/><path d='M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8'/><path d='M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15'/></symbol>
+  <symbol id="mat-i-move" viewBox="0 0 24 24"><path d='M12 2v20'/><path d='m15 19-3 3-3-3'/><path d='m19 9 3 3-3 3'/><path d='M2 12h20'/><path d='m5 9-3 3 3 3'/><path d='m9 5 3-3 3 3'/></symbol>
+  <symbol id="mat-i-stamp" viewBox="0 0 24 24"><path d='M14 13V8.5C14 7 15 7 15 5a3 3 0 0 0-6 0c0 2 1 2 1 3.5V13'/><path d='M20 15.5a2.5 2.5 0 0 0-2.5-2.5h-11A2.5 2.5 0 0 0 4 15.5V17a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1z'/><path d='M5 22h14'/></symbol>
+  <symbol id="mat-i-gradient" viewBox="0 0 24 24"><rect x='3' y='3' width='18' height='18' rx='2'/><g fill='currentColor' stroke='none'><path d='M4 4h4v16H4z'/><path fill-opacity='.55' d='M8 4h4v16H8z'/><path fill-opacity='.2' d='M12 4h4v16h-4z'/></g></symbol>
+  <symbol id="mat-i-gradient-radial" viewBox="0 0 24 24"><rect x='3' y='3' width='18' height='18' rx='2'/><g fill='currentColor' stroke='none'><circle cx='12' cy='12' r='3'/><circle fill-opacity='.35' cx='12' cy='12' r='5.5'/><circle fill-opacity='.15' cx='12' cy='12' r='8'/></g></symbol>
+  <symbol id="mat-i-square-dashed" viewBox="0 0 24 24"><path d='M5 3a2 2 0 0 0-2 2'/><path d='M19 3a2 2 0 0 1 2 2'/><path d='M21 19a2 2 0 0 1-2 2'/><path d='M5 21a2 2 0 0 1-2-2'/><path d='M9 3h1'/><path d='M9 21h1'/><path d='M14 3h1'/><path d='M14 21h1'/><path d='M3 9v1'/><path d='M21 9v1'/><path d='M3 14v1'/><path d='M21 14v1'/></symbol>
+  <symbol id="mat-i-circle-dashed" viewBox="0 0 24 24"><path d='M10.1 2.182a10 10 0 0 1 3.8 0'/><path d='M13.9 21.818a10 10 0 0 1-3.8 0'/><path d='M17.609 3.721a10 10 0 0 1 2.69 2.7'/><path d='M2.182 13.9a10 10 0 0 1 0-3.8'/><path d='M20.279 17.609a10 10 0 0 1-2.7 2.69'/><path d='M21.818 10.1a10 10 0 0 1 0 3.8'/><path d='M3.721 6.391a10 10 0 0 1 2.7-2.69'/><path d='M6.391 20.279a10 10 0 0 1-2.69-2.7'/></symbol>
+  <symbol id="mat-i-lasso" viewBox="0 0 24 24"><path d='M3.704 14.467a10 8 0 1 1 3.115 2.375'/><path d='M7 22a5 5 0 0 1-2-3.994'/><circle cx='5' cy='16' r='2'/></symbol>
+  <symbol id="mat-i-wand" viewBox="0 0 24 24"><path d='M15 4V2'/><path d='M15 16v-2'/><path d='M8 9h2'/><path d='M20 9h2'/><path d='M17.8 11.8 19 13'/><path d='M15 9h.01'/><path d='M17.8 6.2 19 5'/><path d='m3 21 9-9'/><path d='M12.2 6.2 11 5'/></symbol>
+  <symbol id="mat-i-deselect" viewBox="0 0 24 24"><circle cx='12' cy='12' r='10'/><line x1='9' x2='15' y1='15' y2='9'/></symbol>
+  <symbol id="mat-i-op-replace" viewBox="0 0 24 24"><rect x='5' y='5' width='14' height='14' rx='1.5'/></symbol>
+  <symbol id="mat-i-op-add" viewBox="0 0 24 24"><path d='M5 3.5h9A1.5 1.5 0 0 1 15.5 5v3.5H19a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 8.5 19v-3.5H5A1.5 1.5 0 0 1 3.5 14V5A1.5 1.5 0 0 1 5 3.5Z'/></symbol>
+  <symbol id="mat-i-op-subtract" viewBox="0 0 24 24"><path d='M8.5 15.5H5A1.5 1.5 0 0 1 3.5 14V5A1.5 1.5 0 0 1 5 3.5h9A1.5 1.5 0 0 1 15.5 5v3.5H10A1.5 1.5 0 0 0 8.5 10z'/><path d='M20.5 12v.01M20.5 16v.01M20.5 20.5v.01M16 20.5v.01M12 20.5v.01'/></symbol>
+  <symbol id="mat-i-op-intersect" viewBox="0 0 24 24"><rect x='8.5' y='8.5' width='7' height='7'/><path d='M4 4v.01M8 4v.01M12 4v.01M4 8v.01M4 12v.01M20 12v.01M20 16v.01M20 20v.01M16 20v.01M12 20v.01'/></symbol>
+  <symbol id="mat-i-square" viewBox="0 0 24 24"><rect width='18' height='18' x='3' y='3' rx='2'/></symbol>
+  <symbol id="mat-i-triangle" viewBox="0 0 24 24"><path d='M13.73 4a2 2 0 0 0-3.46 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z'/></symbol>
+  <symbol id="mat-i-slash" viewBox="0 0 24 24"><path d='M22 2 2 22'/></symbol>
+  <symbol id="mat-i-arrow-up-right" viewBox="0 0 24 24"><path d='M7 7h10v10'/><path d='M7 17 17 7'/></symbol>
   <symbol id="mat-i-image-plus" viewBox="0 0 24 24"><path d='M16 5h6'/><path d='M19 2v6'/><path d='M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5'/><path d='m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21'/><circle cx='9' cy='9' r='2'/></symbol>
   <symbol id="mat-i-copy-plus" viewBox="0 0 24 24"><line x1='15' x2='15' y1='12' y2='18'/><line x1='12' x2='18' y1='15' y2='15'/><rect width='14' height='14' x='8' y='8' rx='2' ry='2'/><path d='M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'/></symbol>
   <symbol id="mat-i-merge" viewBox="0 0 24 24"><path d='M12 22v-6'/><path d='M12 8V2'/><path d='M4 12H2'/><path d='M10 12H8'/><path d='M16 12h-2'/><path d='M22 12h-2'/><path d='m15 19-3-3-3 3'/><path d='m15 5-3 3-3-3'/></symbol>
@@ -27,6 +47,22 @@
   <symbol id="mat-i-history" viewBox="0 0 24 24"><path d='M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8'/><path d='M3 3v5h5'/><path d='M12 7v5l4 2'/></symbol>
   <symbol id="mat-i-droplet" viewBox="0 0 24 24"><path d='M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z'/></symbol>
   <symbol id="mat-i-blend" viewBox="0 0 24 24"><circle cx='15' cy='9' r='7'/><circle cx='9' cy='15' r='7'/></symbol>
+  <symbol id="mat-i-folder-plus" viewBox="0 0 24 24"><path d='M12 10v6'/><path d='M9 13h6'/><path d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'/></symbol>
+  <symbol id="mat-i-ungroup" viewBox="0 0 24 24"><rect x='11' y='14' width='10' height='7' rx='2'/><rect x='3' y='3' width='10' height='7' rx='2'/></symbol>
+  <symbol id="mat-i-mask" viewBox="0 0 24 24"><path d='M18 11c-1.5 0-2.5.5-3 2'/><path d='M4 6a2 2 0 0 0-2 2v4a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V8a2 2 0 0 0-2-2h-3a8 8 0 0 0-5 2 8 8 0 0 0-5-2z'/><path d='M6 11c1.5 0 2.5.5 3 2'/></symbol>
+  <symbol id="mat-i-contrast" viewBox="0 0 24 24"><circle cx='12' cy='12' r='10'/><path d='M12 18a6 6 0 0 0 0-12v12z'/></symbol>
+  <symbol id="mat-i-levels" viewBox="0 0 24 24"><path d='M3 3v16a2 2 0 0 0 2 2h16'/><rect x='15' y='5' width='4' height='12' rx='1'/><rect x='7' y='8' width='4' height='9' rx='1'/></symbol>
+  <symbol id="mat-i-spline" viewBox="0 0 24 24"><circle cx='19' cy='5' r='2'/><circle cx='5' cy='19' r='2'/><path d='M5 17A12 12 0 0 1 17 5'/></symbol>
+  <symbol id="mat-i-droplets" viewBox="0 0 24 24"><path d='M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z'/><path d='M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97'/></symbol>
+  <symbol id="mat-i-feather" viewBox="0 0 24 24"><path d='M14.086 18.412A2 2 0 0112.67 19H5v-7.672a2 2 0 01.586-1.414L11.75 3.75a6 6 0 118.49 8.49z'/><path d='M16 8 2 22'/><path d='M17.488 15H9'/></symbol>
+  <symbol id="mat-i-scan" viewBox="0 0 24 24"><path d='M3 7V5a2 2 0 0 1 2-2h2'/><path d='M17 3h2a2 2 0 0 1 2 2v2'/><path d='M21 17v2a2 2 0 0 1-2 2h-2'/><path d='M7 21H5a2 2 0 0 1-2-2v-2'/></symbol>
+  <symbol id="mat-i-noise" viewBox="0 0 24 24"><path d='M5 5v.01M10 4v.01M15 6v.01M20 4v.01M7 9v.01M12 10v.01M18 10v.01M4 13v.01M9 14v.01M15 14v.01M20 15v.01M6 19v.01M11 18v.01M16 20v.01M20 20v.01'/></symbol>
+  <symbol id="mat-i-rotate-cw" viewBox="0 0 24 24"><path d='M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8'/><path d='M21 3v5h-5'/></symbol>
+  <symbol id="mat-i-rotate-ccw" viewBox="0 0 24 24"><path d='M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8'/><path d='M3 3v5h5'/></symbol>
+  <symbol id="mat-i-flip-h" viewBox="0 0 24 24"><path d='M12 3v2M12 9v2M12 15v2M12 21v.01M8 7v10H3zM16 7v10h5z'/></symbol>
+  <symbol id="mat-i-flip-v" viewBox="0 0 24 24"><path d='M3 12h2M9 12h2M15 12h2M21 12h.01M7 8h10V3zM7 16h10v5z'/></symbol>
+  <symbol id="mat-i-scaling" viewBox="0 0 24 24"><path d='M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7'/><path d='M14 15H9v-5'/><path d='M16 3h5v5'/><path d='M21 3 9 15'/></symbol>
+  <symbol id="mat-i-expand" viewBox="0 0 24 24"><path d='m15 15 6 6'/><path d='m15 9 6-6'/><path d='M21 16v5h-5'/><path d='M21 8V3h-5'/><path d='M3 16v5h5'/><path d='m3 21 6-6'/><path d='M3 8V3h5'/><path d='M9 9 3 3'/></symbol>
   <symbol id="mat-i-fit" viewBox="0 0 24 24"><path d='M3 7V5a2 2 0 0 1 2-2h2'/><path d='M17 3h2a2 2 0 0 1 2 2v2'/><path d='M21 17v2a2 2 0 0 1-2 2h-2'/><path d='M7 21H5a2 2 0 0 1-2-2v-2'/></symbol>
   <symbol id="mat-i-maximize" viewBox="0 0 24 24"><path d='M15 3h6v6'/><path d='m21 3-7 7'/><path d='m3 21 7-7'/><path d='M9 21H3v-6'/></symbol>
   <symbol id="mat-i-minimize" viewBox="0 0 24 24"><path d='m14 10 7-7'/><path d='M20 10h-6V4'/><path d='m3 21 7-7'/><path d='M4 14h6v6'/></symbol>

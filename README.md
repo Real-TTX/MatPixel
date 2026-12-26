@@ -4,33 +4,43 @@
 
 # MatPixel
 
-**Ein Bildeditor mit Ebenen im Browser, selbst gehostet: Bilder öffnen, auf Ebenen malen, mischen und exportieren. Ohne Konto, und die Bilder bleiben auf dem Gerät.**
+**Ein Bildeditor mit Ebenen im Browser, selbst gehostet: Bilder öffnen, auswählen, malen, beschriften, anpassen und exportieren. Ohne Konto, und die Bilder bleiben auf dem Gerät.**
 
 Ein App-Container und PostgreSQL. Port **7101**.
 
 </div>
 
-![Der Editor: ein Foto mit fünf Ebenen, links die Werkzeuge, rechts Farbe und Ebenen](docs/images/editor.webp)
+![Der Editor: ein Foto mit gemalten Ebenen und einem Schild mit Text, links die Werkzeuge, rechts Farbe und Ebenen](docs/images/editor.webp)
 
-> **Stand:** Der Zeichenkern und der Editor sind fertig (Etappe 1). Auswahl, Text, Freistellen, PSD, das eigene Dateiformat und die Desktop-App folgen, siehe [Bauplan](docs/PLAN.md).
+> **Stand:** Version 1 des Editors ist fertig (Etappe 2), dazu gibt es [MatPixel Desktop](https://github.com/Real-TTX/MatPixelDesktop) für Windows und macOS. Bilder auf dem Server, MatCloud, MatPhoto und Freistellen mit KI folgen, siehe [Bauplan](docs/PLAN.md).
 
 ---
 
 ## Auf einen Blick
 
+**Auswählen und verformen**
+- Rechteck, Ellipse, **Lasso** und **Zauberstab**; hinzufügen, abziehen, Schnittmenge, umkehren, weiche Kante
+- Verschieben, skalieren, drehen und an den Ecken verziehen; zuschneiden, drehen, spiegeln, Bild- und Leinwandgröße
+- Am Motiv steht eine kurze Leiste mit dem, was zur Auswahl passt
+
 **Malen**
 - **Pinsel** und **Radierer** mit Größe, Härte und Deckkraft, bei Stiften mit Druck; Umschalt zieht eine gerade Linie, die rechte Maustaste malt mit der Hintergrundfarbe
+- **Füllen**, **Verlauf** (gerade und rund) und **Klonstempel**
 - **Pipette**, Farbrad, Hex-Wert, Vorder- und Hintergrundfarbe und die **Farben aus dem Bild**
 - Rechnet auf der Grafikkarte (WebGL2): Fotos mit **24 Megapixeln** und acht vollen Ebenen malen sich auch auf einer schwachen Grafik flüssig ([Messung](docs/PLAN.md#messung))
 
 **Ebenen**
-- Hinzufügen, umbenennen, ziehen, duplizieren, nach unten vereinen, löschen, ausblenden; **Deckkraft** und **17 Mischmodi**
+- **Gruppen**, **Masken**, Sperren, Deckkraft und **17 Mischmodi**; umbenennen, ziehen, duplizieren, vereinen
+- **Text** mit 16 mitgelieferten Schriften und denen des Computers, **Formen** und Füllungen: Sie bleiben änderbar
+- **Anpassungen** als eigene Ebene, später änderbar: Helligkeit und Kontrast, Tonwerte, Kurven, Farbton und Sättigung, Schwarzweiß
+- **Effekte**: Schatten, Leuchten und Kontur bleiben an der Ebene; Weichzeichnen, Schärfen, Verpixeln und Rauschen ändern ihre Pixel
 - Ein Bild als Ebene: hineinziehen oder mit Strg+V einfügen
 - **Verlauf** mit allen Schritten, ein Klick springt zurück
 
 **Dateien**
-- Öffnen: alles, was der Browser lesen kann (PNG, JPG, WebP, GIF, BMP, AVIF, in Safari auch HEIC), bis 120 Megapixel; mehrere Bilder nebeneinander
-- Exportieren: **PNG** und **JPG** mit einstellbarer Qualität
+- Speichern als **`.matpixel`**: ein offenes ZIP im Aufbau von OpenRaster. Umbenannt in `.ora` öffnen es auch andere Programme
+- Öffnen: `.matpixel`, **PSD**, **OpenRaster**, TIFF und alles, was der Browser lesen kann (PNG, JPG, WebP, GIF, BMP, AVIF, in Safari auch HEIC), bis 120 Megapixel; mehrere Bilder nebeneinander
+- Exportieren: **PNG**, **JPG** und **WebP** mit einstellbarer Qualität, **PSD** und **OpenRaster** mit Ebenen
 - Offene Bilder sichert der Browser von selbst: Nach Neuladen, Absturz oder Neustart sind sie wieder da
 
 **Oberfläche**
@@ -48,6 +58,10 @@ Ein App-Container und PostgreSQL. Port **7101**.
 | Dunkel, mit Verlauf | Schwebende Leisten |
 |---|---|
 | ![Der Editor im dunklen Design, rechts der Verlauf](docs/images/editor-dark.webp) | ![Das Bild füllt das Fenster, die Leisten schweben darüber](docs/images/floating.webp) |
+
+| Auswählen | Anpassen |
+|---|---|
+| ![Eine Auswahl mit dem Lasso und die kurze Leiste daneben](docs/images/select.webp) | ![Die Karte mit den Kurven einer Anpassungsebene](docs/images/adjust.webp) |
 
 | Start | Exportieren |
 |---|---|
@@ -101,11 +115,11 @@ MatPixel erfüllt den Plattform-Vertrag 2 der Mat-Apps ([MatDesign `docs/PLATFOR
 
 ## Entwicklung
 
-- .NET 10, ASP.NET Core **Razor Pages**, EF Core + **PostgreSQL**, MatUi-Toolkit von MatDesign (kopiert nach `wwwroot/matui`), eigenes JavaScript als ES-Module ohne Build-Schritt (`wwwroot/js/pixel/`), WebGL2
+- .NET 10, ASP.NET Core **Razor Pages**, EF Core + **PostgreSQL**, MatUi-Toolkit von MatDesign (kopiert nach `wwwroot/matui`), eigenes JavaScript als ES-Module ohne Build-Schritt (`wwwroot/js/pixel/`), WebGL2; fremde Bibliotheken nur für PSD und TIFF ([Liste](src/MatPixel/wwwroot/lib/README.md))
 - Aufbau des Editors: [docs/EDITOR.md](docs/EDITOR.md), die nächsten Etappen: [docs/PLAN.md](docs/PLAN.md), Architektur und Regeln: [CLAUDE.md](CLAUDE.md)
 - `dotnet build MatPixel.slnx`, `dotnet test`; mit `MATPIXEL_TEST_DB` laufen auch die Tests gegen PostgreSQL
 - `node --test "tests/js/*.test.js"`: die Unit-Tests des Kerns (Node 22+, ohne Pakete)
-- Im Browser (mit `playwright-core` über `NODE_PATH`, Playwrights Headless-Shell): `tests/e2e/gpu.js` vergleicht die Grafikkarte mit der Referenz, `tests/e2e/flow.js` geht den ganzen Ablauf durch, `tests/e2e/speed.js` misst, `tests/e2e/screens.js` macht die Bilder dieser Seite
+- Im Browser (mit `playwright-core` über `NODE_PATH`, Playwrights Headless-Shell): `tests/e2e/gpu.js` und `gpu-layers.js` vergleichen die Grafikkarte mit der Referenz, `tests/e2e/flow.js` geht den ganzen Ablauf durch, `tests/e2e/host.js` prüft die [Schnittstelle zur Desktop-App](docs/HOST.md), `tests/e2e/speed.js` misst, `tests/e2e/screens.js` macht die Bilder dieser Seite
 - `./scripts/redeploy.ps1` baut den Container neu und startet den lokalen Stack (`-Clean` = leere Datenbank)
 
 ### Versionierung und Branches

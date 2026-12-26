@@ -40,6 +40,17 @@ async function decorate() {
   const heart = (x, y, s) => { const line = []; for (let i = 0; i <= 40; i++) { const a = Math.PI * 2 * i / 40; line.push([x + s * 16 * Math.sin(a) ** 3, y - s * (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a))]); } return line; };
   await draw({ colour: '#ffffff', size: 11 }, heart(1130, 250, 4.2), heart(1300, 390, 2.6), heart(500, 210, 3.2), heart(360, 390, 2.2));
   await draw({ colour: '#ff5470', size: 26 }, heart(1130, 250, 2), [[1112, 246], [1130, 262], [1148, 246], [1130, 250]], [[1300, 388]]);
+  // a band with words on it, both with an effect, together in a group, and an adjustment above everything
+  const from = path => import(new URL(`/js/pixel/${path}`, location).href);
+  const [doc, draws, edit, { loadFont }] = await Promise.all(['core/document.js', 'core/draw.js', 'ui/edit.js', 'ui/fonts.js'].map(from));
+  await loadFont('Fredoka');
+  const { width, height } = app.doc, put = (props, text) => { app.commit(doc.addLayer(app.doc, doc.makeLayer(props)), { text, icon: 'type' }); };
+  const shape = draws.cleanShape({ form: 'rect', w: 640, h: 170, radius: 85, fill: '#ff5470', matrix: [1, 0, 140, 0, 1, 1010, 0, 0, 1] });
+  put({ kind: 'shape', name: 'Schild', shape, tiles: draws.shapeTiles(shape, width, height) }, 'Rechteck');
+  edit.setEffects(app, [{ type: 'shadow', x: 0, y: 10, blur: 30, opacity: 0.45 }]); await wait();
+  edit.groupLayer(app); app.setLayer(app.doc.active, { name: 'Schild mit Text' }); app.activate(app.doc.layers.find(l => l.name === 'Schild').id);
+  const text = draws.cleanText({ content: 'Frau Königin', font: 'Fredoka', size: 96, bold: true, colour: '#ffffff', matrix: [1, 0, 192, 0, 1, 1038, 0, 0, 1] });
+  put({ kind: 'text', name: 'Frau Königin', text, tiles: draws.textTiles(text, width, height) }, 'Text'); await wait();
   app.setTool('brush'); app.setSetting('size', 46); app.setSetting('hardness', 0.8); app.setSetting('opacity', 1); app.setColour('fore', { r: 255, g: 84, b: 112 });
 }
 
@@ -71,11 +82,23 @@ async function decorate() {
   await page.mouse.move(...at); await page.waitForTimeout(200);
   await shot('editor');
   await shot('landing', page, path.join(__dirname, '..', '..', 'src', 'MatPixel', 'wwwroot', 'img', 'landing-editor.webp'));
+  // what is chosen has a short bar; an adjustment has a card with its values
+  const command = id => page.evaluate(async i => (await import(new URL('/js/pixel/ui/commands.js', location).href)).run(matpixel, i), id);
+  await page.evaluate(() => { matpixel.setTool('select'); matpixel.setSetting('form', 'lasso'); matpixel.activate(matpixel.doc.layers[0].id); });
+  const on = (x, y) => page.evaluate(([px, py]) => { const { x: vx, y: vy, z } = matpixel.engine.view, r = document.querySelector('.mp-canvas').getBoundingClientRect(); return [r.left + vx + px * z, r.top + vy + py * z]; }, [x, y]);
+  const round = []; for (let i = 0; i <= 48; i++) { const a = Math.PI * 2 * i / 48; round.push(await on(800 + Math.cos(a) * (150 + 14 * Math.sin(a * 5)), 430 + Math.sin(a) * (170 + 12 * Math.cos(a * 4)))); }
+  await page.mouse.move(...round[0]); await page.mouse.down(); for (const p of round.slice(1)) { await page.mouse.move(...p); } await page.mouse.up(); await page.waitForTimeout(500);
+  await shot('select');
+  await command('deselect'); await page.evaluate(() => { matpixel.activate(matpixel.doc.layers.at(-1).parent ?? matpixel.doc.layers.at(-1).id); }); await command('adjustCurves'); await page.locator('.mp-curve').waitFor();
+  const box = await page.locator('.mp-curve').boundingBox(), point = (x, y) => [box.x + box.width * (9 + x * 238) / 256, box.y + box.height * (9 + (1 - y) * 238) / 256];
+  for (const [x, y, to] of [[0.27, 0.27, 0.19], [0.7, 0.7, 0.8]]) { await page.mouse.move(...point(x, y)); await page.mouse.down(); await page.mouse.move(...point(x, to), { steps: 5 }); await page.mouse.up(); }
+  await settled(page); await shot('adjust');
+  await page.locator('.mp-card__close, .mp-card [aria-label="Schließen"]').first().click(); await page.evaluate(() => matpixel.setTool('brush'));
   await page.evaluate(() => { MatUi.theme.set('dark'); document.getElementById('mp-tab-history').click(); }); await page.waitForTimeout(600); await page.mouse.move(...at); await page.waitForTimeout(100);
   await shot('editor-dark');
   await page.evaluate(() => { document.getElementById('mp-tab-layers').click(); matpixel.setFloating(true); }); await page.waitForTimeout(700); await page.mouse.move(...at); await page.waitForTimeout(100);
   await shot('floating');
-  await page.evaluate(() => { MatUi.theme.set('light'); matpixel.setFloating(false); }); await page.keyboard.press('Control+s'); await page.waitForTimeout(500);
+  await page.evaluate(() => { MatUi.theme.set('light'); matpixel.setFloating(false); }); await page.click('.mp-export'); await page.locator('dialog[open]').waitFor(); await page.waitForTimeout(700);
   await shot('export');
   all.push(...problems); await context.close();
 

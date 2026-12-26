@@ -16,17 +16,21 @@ function shell() {
 }
 
 /** gpu: true = the real graphics card (measurements), false = the software one (the same everywhere). */
-const launch = ({ gpu = false } = {}) => chromium.launch({
+const flags = gpu => ({
   executablePath: shell(),
   args: gpu ? ['--use-angle=' + (process.platform === 'win32' ? 'd3d11' : process.platform === 'darwin' ? 'metal' : 'gl'), '--ignore-gpu-blocklist', '--enable-gpu'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
 });
+const launch = ({ gpu = false } = {}) => chromium.launch(flags(gpu));
+/** A browser that keeps what it stores in a folder. The other one is like a private window, and that crashes as soon as it reads a file handle back from its storage (Chromium). */
+const launchKeeping = (folder, { gpu = false, ...options } = {}) => chromium.launchPersistentContext(folder, { ...flags(gpu), headless: true, viewport: { width: 1440, height: 900 }, locale: 'de-DE', ...options });
 
-/** A page whose errors (console, script, failed requests, CSP) end up in `problems`. */
+/** A page whose errors (console, script, failed requests, CSP) end up in `problems`. browser: or the context of launchKeeping. */
 async function open(browser, url, options = {}) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'de-DE', ...options });
+  const context = browser.newContext ? await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'de-DE', ...options }) : browser;
   const page = await context.newPage();
   const problems = [];
   page.on('console', m => { if (m.type() === 'error') { problems.push(`console: ${m.text()}`); } });
+  page.on('crash', () => problems.push('the page crashed'));
   page.on('pageerror', e => problems.push(`error: ${e.message}`));
   page.on('response', r => { if (r.status() >= 400) { problems.push(`${r.status()} ${r.url()}`); } });
   if (url) { await page.goto(url, { waitUntil: 'load' }); }
@@ -43,4 +47,4 @@ function checks() {
   };
 }
 
-module.exports = { launch, open, checks };
+module.exports = { launch, launchKeeping, open, checks };

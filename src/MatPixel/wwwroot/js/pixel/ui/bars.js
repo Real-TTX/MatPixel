@@ -1,12 +1,12 @@
-/* The bars: the file with undo, the open pictures, export, the tools, their options, the zoom; and the card that greets when nothing is open. */
-import { el, icon, later, paintSmall, slider } from './dom.js';
+/* The bars: the file with undo, the open pictures, saving and export, the tools, the zoom; and the card that greets when nothing is open. The settings of the tool are in options.js. */
+import { el, icon, later, paintSmall } from './dom.js';
 import { t } from './texts.js';
 import { COMMANDS, hint, run } from './commands.js';
-import { closePicture, pickFiles } from './dialogs.js';
+import { closePicture } from './dialogs.js';
 import { openMenu } from './menu.js';
-import { commandButton } from './layers.js';
+import { ADJUSTS, commandButton } from './layers.js';
 import { swatches } from './colour.js';
-import { MAX_SIZE, TOOLS } from './app.js';
+import { TOOLS } from './app.js';
 
 const themes = [['light', 'Js.Theme.Light', 'sun'], ['dark', 'Js.Theme.Dark', 'moon'], ['system', 'Js.Theme.System', 'palette']];
 
@@ -19,22 +19,40 @@ function logout() {
   form.requestSubmit();
 }
 
+const commands = (...ids) => ids.map(id => (id === '-' ? id : { command: id }));
+
+/** Everything the editor can do, in the order of the menu. */
+function mainMenu(app) {
+  const { user, version } = app.config, { host } = app, theme = window.MatUi.theme.get(), can = id => COMMANDS[id].can(app);
+  const about = host ? { text: t('Js.Menu.About'), small: version, icon: 'info', run: () => host.show('about') }
+    : user ? { text: t('Js.Menu.About'), small: version, icon: 'info', href: '/About' } : { text: t('Js.Menu.Home'), small: version, icon: 'info', href: '/' };
+  return [
+    ...commands('new', 'open', 'save', 'saveAs', 'export', 'close'),
+    app.doc && '-',
+    ...(app.doc ? [
+      { text: t('Js.Menu.Edit'), icon: 'edit', items: commands('undo', 'redo', '-', 'cut', 'copy', 'copyMerged', 'paste', 'clear', 'fillFore', '-', 'rename') },
+      { text: t('Js.Menu.Selection'), icon: 'square-dashed', items: commands('selectAll', 'deselect', 'invertSelection', 'feather', 'selectContent', '-', 'toLayer', 'cropSelection') },
+      { text: t('Js.Menu.Picture'), icon: 'image', items: commands('imageSize', 'canvasSize', '-', 'turnRight', 'turnLeft', 'turnHalf', 'flipH', 'flipV', '-', 'flatten') },
+      { text: t('Js.Menu.Layer'), icon: 'layers', items: [...commands('addLayer', 'addImage', 'addFill', 'duplicateLayer', 'mergeLayer', 'toPixels', '-', 'effects'),
+        ...(app.layer.mask ? commands('switchMask', 'invertMask', 'removeMask') : commands('addMask')), ...commands('lockLayer', '-', 'groupLayer', 'ungroup', 'layerUp', 'layerDown', '-', 'removeLayer')] },
+      { text: t('Js.Menu.Adjust'), icon: 'contrast', items: commands(...ADJUSTS) },
+      { text: t('Js.Menu.Filter'), icon: 'sparkles', items: commands('blur', 'sharpen', 'pixelate', 'noise') }] : []),
+    // on a phone there is no bar with the pictures
+    app.pictures.length > 1 && { text: t('Js.Panel.Pictures'), icon: 'image', items: app.pictures.map(p => ({ text: p.name, icon: 'image', checked: p === app.picture, run: () => app.select(p) })) },
+    '-',
+    { text: t('Js.Menu.View'), icon: 'eye', items: [
+      ...(can('fit') ? commands('fit', 'actual', 'zoomIn', 'zoomOut', 'panels') : []), !phone() && { text: t('Js.Menu.Floating'), icon: 'layers', toggle: true, checked: app.floating, run: () => app.setFloating(!app.floating) },
+      // the app around the editor decides about light and dark
+      ...(host ? [] : ['-', { heading: t('Js.Theme.Title') }, ...themes.map(([value, text, mark]) => ({ text: t(text), icon: mark, checked: theme === value, run: () => window.MatUi.theme.set(value) }))])] },
+    !phone() && { command: 'shortcuts' }, '-',
+    host && { text: t('Js.Menu.Start'), icon: 'home', run: () => host.show('home') }, host && { text: t('Js.Menu.Settings'), icon: 'settings', run: () => host.show('settings') },
+    !user && !host && { text: t('Js.Menu.SignIn'), icon: 'login', href: '/Account/Login' }, about
+  ];
+}
+
 export function fileBar(app) {
-  const { user, version } = app.config;
   const logo = el('button.mp-logo', { 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': t('Js.Menu.Label'), title: t('Js.Menu.Label') }, icon('matpixel'), icon('chevron-down'));
-  logo.addEventListener('click', () => {
-    const theme = window.MatUi.theme.get();
-    openMenu(app, logo, [
-      { command: 'new' }, { command: 'open' }, '-', { command: 'rename' }, { command: 'export' }, { command: 'close' },
-      // on a phone there is no bar with the pictures
-      ...(app.pictures.length > 1 ? ['-', { heading: t('Js.Panel.Pictures') }, ...app.pictures.map(p => ({ text: p.name, icon: 'image', checked: p === app.picture, run: () => app.select(p) }))] : []),
-      '-', { command: 'fit' }, { command: 'panels' }, !phone() && { command: 'shortcuts' },
-      '-', { heading: t('Js.Theme.Title') }, ...themes.map(([value, text, mark]) => ({ text: t(text), icon: mark, checked: theme === value, run: () => window.MatUi.theme.set(value) })),
-      !phone() && { text: t('Js.Menu.Floating'), icon: 'layers', toggle: true, checked: app.floating, run: () => app.setFloating(!app.floating) },
-      '-', !user && { text: t('Js.Menu.SignIn'), icon: 'login', href: '/Account/Login' },
-      user ? { text: t('Js.Menu.About'), small: version, icon: 'info', href: '/About' } : { text: t('Js.Menu.Home'), small: version, icon: 'info', href: '/' }
-    ]);
-  });
+  logo.addEventListener('click', () => openMenu(app, logo, mainMenu(app)));
   const name = el('span.mp-title__name'), savedText = el('span.mp-state__text'), saved = el('span.mp-state', { role: 'status' }, el('span.mp-state__dot'), savedText);
   const title = el('button.mp-title', { title: t('Js.Cmd.Rename'), onclick: () => run(app, 'rename') }, name);
   const node = el('div.mp-bar.mp-bar--file', {}, logo, el('span.mp-bar__line.mp-title-line'), title, saved, el('span.mp-bar__line'), commandButton(app, 'undo'), commandButton(app, 'redo'));
@@ -42,14 +60,15 @@ export function fileBar(app) {
     title.hidden = !app.picture;
     node.querySelector('.mp-title-line').hidden = !app.picture;
     name.textContent = app.picture?.name || '';
-    const text = app.busy ? t('Js.State.Busy') : { saving: t('Js.State.Saving'), saved: t('Js.State.Saved'), failed: t('Js.State.Failed'), off: t('Js.State.Off') }[app.saving] || '';
+    title.classList.toggle('is-unsaved', !!app.picture && app.isUnsaved(app.picture));
+    const text = app.busy ? t('Js.State.Busy') : { saving: t('Js.State.Saving'), saved: app.host ? t('Js.State.Kept') : t('Js.State.Saved'), failed: t('Js.State.Failed'), off: t('Js.State.Off') }[app.saving] || '';
     savedText.textContent = text;
     saved.title = text;
     saved.dataset.state = app.busy ? 'busy' : app.saving;
     saved.hidden = !text;
     document.title = app.picture ? `${app.picture.name} – MatPixel` : 'MatPixel';
   };
-  app.on('pictures busy saving', show);
+  app.on('pictures busy saving files changed', show);
   show();
   return node;
 }
@@ -107,7 +126,7 @@ export function picturesBar(app) {
 
 const initials = name => name.trim().split(/\s+/).filter((w, i, all) => i === 0 || i === all.length - 1).map(w => [...w][0].toUpperCase()).join('');
 
-/** Export, and on narrow windows the buttons that open the panels on the right. */
+/** Saving and export, and on narrow windows the buttons that open the panels on the right. */
 export function outBar(app, sheets) {
   const button = el('button.mat-btn.mat-btn--primary.mp-export', { title: hint('export'), onclick: () => run(app, 'export') }, icon('image-down'), el('span', {}, t('Js.Export.Ok')));
   const show = () => { button.disabled = !app.doc; };
@@ -117,7 +136,7 @@ export function outBar(app, sheets) {
   const { user } = app.config;
   const person = user && el('button.mp-avatar', { title: user.name, 'aria-label': t('Js.Menu.Account'), 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: () => openMenu(app, person, [
     { text: user.name, small: user.email, icon: 'user', href: '/Account' }, '-', { text: t('Js.Menu.SignOut'), icon: 'logout', run: logout }], { end: true }) }, initials(user.name));
-  return el('div.mp-bar.mp-bar--out', {}, panel('colour', t('Js.Panel.Colour'), 'palette'), panel('layers', t('Js.Panel.Layers'), 'layers'), button, person);
+  return el('div.mp-bar.mp-bar--out', {}, panel('colour', t('Js.Panel.Colour'), 'palette'), panel('layers', t('Js.Panel.Layers'), 'layers'), commandButton(app, 'save'), button, person);
 }
 
 export function toolBar(app, state, sheets) {
@@ -126,33 +145,11 @@ export function toolBar(app, state, sheets) {
   app.on('tool', show);
   show();
   const sheet = (name, text, mark) => el('button.mp-tool.mp-only-phone', { 'aria-label': text, 'aria-expanded': 'false', 'data-sheet': name, onclick: () => sheets.toggle(name) }, icon(mark), el('span', {}, text));
-  return el('div.mp-bar.mp-bar--tools', { role: 'toolbar', 'aria-label': t('Js.Panel.Tools'), 'aria-orientation': 'vertical' }, tools,
+  // on a phone the tools can be pushed sideways, colour and layers stay
+  app.on('tool', () => tools.find(b => b.dataset.tool === app.tool)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+  return el('div.mp-bar.mp-bar--tools', { role: 'toolbar', 'aria-label': t('Js.Panel.Tools'), 'aria-orientation': 'vertical' }, el('div.mp-tools', {}, tools),
     el('span.mp-bar__line.mp-not-phone'), el('div.mp-not-phone', {}, swatches(app, state, { chosen: () => sheets.open('colour') })),
     sheet('colour', t('Js.Panel.Colour'), 'palette'), sheet('layers', t('Js.Panel.Layers'), 'layers'));
-}
-
-/** Size, hardness and opacity of the brush or the eraser. A size grows faster than its slider: half of the way is about 70 pixels. */
-export function optionsBar(app) {
-  const percent = x => `${Math.round(x)} %`;
-  const curve = { to: x => Math.max(1, Math.round((x / 100) ** 2.6 * MAX_SIZE)), from: x => (x / MAX_SIZE) ** (1 / 2.6) * 100 };
-  const size = slider({ label: t('Js.Brush.Size'), min: 1, max: MAX_SIZE, step: 0.1, scale: curve, format: x => `${Math.round(x)} px`, input: x => app.setSetting('size', x) });
-  const hardness = slider({ label: t('Js.Brush.Hardness'), min: 0, max: 100, format: percent, input: x => app.setSetting('hardness', x / 100) });
-  const opacity = slider({ label: t('Js.Brush.Opacity'), min: 1, max: 100, format: percent, input: x => app.setSetting('opacity', x / 100) });
-  const tool = el('span.mp-options__tool'), hintText = el('p.mp-options__hint'), sliders = [size.node, hardness.node, opacity.node];
-  const hints = { pipette: t('Js.Hint.Pipette'), hand: t('Js.Hint.Hand') };
-  const node = el('div.mp-bar.mp-bar--options', { role: 'group', 'aria-label': t('Js.Panel.Options') }, tool, sliders, hintText);
-  const show = () => {
-    const s = app.settings;
-    tool.replaceChildren(icon(COMMANDS[app.tool].icon), t(COMMANDS[app.tool].text));
-    node.classList.toggle('is-empty', !s);
-    for (const n of sliders) { n.hidden = !s; }
-    hintText.hidden = !!s;
-    hintText.textContent = hints[app.tool] || '';
-    if (s) { size.set(s.size); hardness.set(Math.round(s.hardness * 100)); opacity.set(Math.round(s.opacity * 100)); }
-  };
-  app.on('tool pictures', show);
-  show();
-  return node;
 }
 
 export function zoomBar(app) {
@@ -168,7 +165,7 @@ export function zoomBar(app) {
 
 export function greeting(app) {
   const node = el('div.mp-greeting', {}, el('span.mp-greeting__mark', {}, icon('matpixel')), el('h1', {}, t('Js.Start.Title')), el('p', {}, t('Js.Start.Text')),
-    el('div.mp-greeting__buttons', {}, el('button.mat-btn.mat-btn--primary', { onclick: () => pickFiles(app, false) }, icon('folder-open'), t('Js.Start.Open')), el('button.mat-btn.mat-btn--secondary', { onclick: () => run(app, 'new') }, icon('file-new'), t('Js.Start.New'))));
+    el('div.mp-greeting__buttons', {}, el('button.mat-btn.mat-btn--primary', { onclick: () => run(app, 'open') }, icon('folder-open'), t('Js.Start.Open')), el('button.mat-btn.mat-btn--secondary', { onclick: () => run(app, 'new') }, icon('file-new'), t('Js.Start.New'))));
   const show = () => { node.hidden = !!app.picture || app.waiting; };
   app.on('pictures', show);
   show();

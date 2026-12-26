@@ -8,6 +8,8 @@ const { modules, root } = createRequire(import.meta.url)('../../tools/shell.js')
 test('the service worker keeps every module of the editor, and only files that exist', () => {
   const list = /const SHELL = \[([\s\S]*?)\n\];/.exec(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'))[1].match(/'\/[^']+'/g).map(s => s.slice(1, -1));
   assert.deepEqual(list.filter(f => f.startsWith('/js/pixel/')).sort(), modules(), 'run: node tools/shell.js');
+  // the libraries the modules import are part of it
+  for (const m of modules()) { for (const [, lib] of fs.readFileSync(path.join(root, m), 'utf8').matchAll(/'(?:\.\.\/)+(lib\/[^']+)'/g)) { assert.ok(list.includes(`/${lib}`), `${lib} is not in sw.js`); } }
   for (const file of list) { assert.ok(fs.existsSync(path.join(root, file)), `${file} is missing: the installation of the app would fail`); }
 });
 

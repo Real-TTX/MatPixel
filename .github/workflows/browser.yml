@@ -1,0 +1,91 @@
+# The editor in a real browser (with the software graphics of Chromium), and its files in other programs: Krita and GIMP open what it saved.
+name: browser
+
+on:
+  push:
+    branches: [main, dev]
+    paths: ['src/MatPixel/wwwroot/**', 'src/MatPixel/Pages/**', 'src/MatPixel/Resources/**', 'tests/e2e/**', '.github/workflows/browser.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  editor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: graphics, run: 'node tests/e2e/gpu.js $A; node tests/e2e/gpu-layers.js $A' }
+          - { name: tools, run: 'node tests/e2e/flow.js $A --out shots start paint layers selection move text shapes adjust masks sizes stamp' }
+          - { name: files, run: 'node tests/e2e/flow.js $A --out shots save formats handles colours files floating phone; node tests/e2e/host.js $A' }
+    name: ${{ matrix.name }}
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      A: http://127.0.0.1:7111
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+
+      - name: Browser
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm install --no-audit --no-fund playwright-core@1
+          npx playwright-core install --with-deps chromium-headless-shell
+          echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+
+      - name: Start MatPixel
+        env:
+          ConnectionStrings__Default: Host=localhost;Port=5432;Username=postgres;Password=postgres;Database=matpixel
+          DataDirectory: ${{ runner.temp }}/data
+          ASPNETCORE_URLS: http://127.0.0.1:7111
+        run: |
+          mkdir -p "$DataDirectory"
+          dotnet build src/MatPixel -c Release -v q --nologo
+          nohup dotnet run --project src/MatPixel -c Release --no-build --no-launch-profile > app.log 2>&1 &
+          for i in $(seq 60); do curl -fsS -o /dev/null "$A/Editor" && exit 0; sleep 1; done
+          cat app.log; exit 1
+
+      - name: Check
+        shell: bash
+        run: |
+          failed=0; IFS=';' read -ra all <<< '${{ matrix.run }}'
+          for one in "${all[@]}"; do eval "$one" || failed=1; done
+          exit $failed
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'shots-${{ matrix.name }}', path: shots, if-no-files-found: ignore, retention-days: 7 }
+
+  others:
+    name: other programs
+    needs: editor
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: shots-files, path: shots }
+      - name: Krita and GIMP
+        run: apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends krita gimp python3-gi gir1.2-gimp-3.0 imagemagick unzip xvfb >/dev/null
+      - name: Open our files
+        shell: bash
+        run: bash tests/e2e/others.sh shots others
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: others, path: others, if-no-files-found: ignore, retention-days: 7 }

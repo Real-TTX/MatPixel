@@ -1,7 +1,7 @@
 /* The history: a list of documents with the name of the step that made each of them. Undo and redo move along the list; a new step after an undo drops what was
    ahead. Documents share everything that did not change, so a step costs only the tiles it replaced. When all of them cost more than the budget the oldest go.
    Pure, no DOM. */
-import { changes, snapshots } from './document.js';
+import { changes, planes, snapshots } from './document.js';
 
 export class History {
   /** @param {object} doc the first document  @param {string} label the name of the first entry */
@@ -10,7 +10,7 @@ export class History {
     this.index = 0;
     this.budget = budget;
     this.limit = limit;
-    /** Goes up with everything that changes the picture (a change of the active layer does not). */
+    /** Goes up with everything that changes the picture (another active layer or selection does not). */
     this.revision = 0;
   }
 
@@ -23,10 +23,20 @@ export class History {
   commit(doc, label) {
     if (doc === this.doc) { return false; }
     this.entries.length = this.index + 1;
+    if (!samePicture(this.doc, doc)) { this.revision++; }
     this.entries.push({ doc, label, diff: changes(this.doc, doc) });
     this.index++;
-    this.revision++;
     this.trim();
+    return true;
+  }
+
+  /** The last step ends somewhere else: a value that is still being changed is one step, not many. */
+  amend(doc) {
+    if (!this.index) { return false; }
+    const { label } = this.entries[this.index];
+    this.entries.length = this.index + 1;
+    if (!samePicture(this.doc, doc)) { this.revision++; }
+    this.entries[this.index] = { doc, label, diff: changes(this.entries[this.index - 1].doc, doc) };
     return true;
   }
 
@@ -36,8 +46,8 @@ export class History {
   goTo(index) {
     const to = Math.max(0, Math.min(this.entries.length - 1, index));
     if (to === this.index) { return false; }
+    if (!samePicture(this.doc, this.entries[to].doc)) { this.revision++; }
     this.index = to;
-    this.revision++;
     return true;
   }
 
@@ -78,15 +88,16 @@ export class History {
 
   /** Every snapshot any step still needs. */
   reachable() {
-    const all = new Set();
-    let last = null;
+    const all = new Set(), seen = new Set();
     for (const { doc } of this.entries) {
-      for (const layer of doc.layers) {
-        if (last && last.has(layer)) { continue; }
-        for (const s of layer.tiles.values()) { all.add(s); }
+      for (const [, tiles] of planes(doc)) {
+        if (seen.has(tiles)) { continue; }
+        seen.add(tiles);
+        for (const s of tiles.values()) { all.add(s); }
       }
-      last = new Set(doc.layers);
     }
     return all;
   }
 }
+
+const samePicture = (a, b) => a.layers === b.layers && a.width === b.width && a.height === b.height;
