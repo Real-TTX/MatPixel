@@ -11,7 +11,7 @@ import { Drafts } from './ui/drafts.js';
 import { startFonts } from './ui/fonts.js';
 import { Host } from './ui/host.js';
 import { isTyping, startKeys } from './ui/keys.js';
-import { Head } from './ui/native.js';
+import { Native } from './ui/native.js';
 import { optionsBar } from './ui/options.js';
 import { Overlay } from './ui/overlay.js';
 import { startPointer } from './ui/pointer.js';
@@ -57,8 +57,10 @@ function start() {
 
   // ---- the parts --------------------------------------------------------------------------------------------------------------
 
+  /** Colour and layers on a narrow window, one at a time. */
   const sheets = {
     current: null,
+    get areUsed() { return !wide.matches; },
     open(name) { this.current = name; this.show(); },
     /** stay: the picture keeps its place, because a finger is about to paint on it. */
     close(stay = false) { if (this.current) { this.current = null; this.show(stay); } },
@@ -68,19 +70,22 @@ function start() {
       for (const b of root.querySelectorAll('[data-sheet]:not(.mp-side)')) { b.setAttribute('aria-expanded', String(b.dataset.sheet === this.current)); }
       // on a phone a sheet covers half of the picture: it moves into the part above
       if (!stay && phone.matches && app.picture?.fitted) { app.fit(); }
+      app.emit('sheet');
     }
   };
   const side = el('div.mp-side', {}, colourPanel(app, state), layersPanel(app));
   let tool = null;
   const overlay = new Overlay(app, canvas, o => tool[app.tool].paint?.(o));
   tool = makeTools(app, state, { redraw: () => overlay.draw(), overlay, stage });
-  const tools = toolBar(app, state, sheets), options = optionsBar(app, state);
-  // the app around the editor may draw the header itself; without one only this row is left for undo and the zoom
-  const native = app.host?.draws('head') ? new Head(app, state) : null, head = native ? [] : [fileBar(app), picturesBar(app), zoomBar(app), outBar(app, sheets)];
-  if (native) { root.classList.add('is-headless'); options.append(barEnd(app, sheets)); }
+  // the app around the editor may draw the header and the tools itself; without a header only the row of the options is left for undo and the zoom
+  const native = app.host?.draws('head') ? new Native(app, state, sheets) : null, head = native ? [] : [fileBar(app), picturesBar(app), zoomBar(app), outBar(app, sheets)];
+  const [tools, options] = native?.tools ? [] : [toolBar(app, state, sheets), optionsBar(app, state)];
+  if (native) { root.classList.add('is-headless'); options?.append(barEnd(app, sheets)); }
+  root.classList.toggle('is-toolless', !tools);
+  wide.addEventListener('change', () => app.emit('sheet'));
   const back = el('button.mat-btn.mat-btn--secondary.mp-back', { hidden: true, onclick: () => app.setPanels(true) }, icon('eye'), t('Js.Panels.Show'));
   const drop = el('div.mp-drop', { hidden: true, 'aria-hidden': 'true' }, el('div.mp-drop__zone', { 'data-drop': 'open' }, icon('folder-open'), el('span', {}, t('Js.Drop.Open'))), el('div.mp-drop__zone', { 'data-drop': 'layer' }, icon('image-plus'), el('span', {}, t('Js.Drop.Layer'))));
-  root.append(greeting(app), native ? '' : el('header.mp-head', {}, head), options, tools, side, back, drop);
+  root.append(greeting(app), native ? '' : el('header.mp-head', {}, head), ...[options, tools].filter(Boolean), side, back, drop);
   stage.append(contextBar(app, state));
   startCards(app, stage);
   startPointer(app, canvas, state, tool);
@@ -212,6 +217,10 @@ function start() {
       settings: ({ value, stamp }) => sync.take(value, stamp),
       run: ({ id }) => native?.run(id),
       picture: ({ id, close }) => native?.picture(id, close),
+      tool: order => native?.tools?.choose(order),
+      set: order => native?.tools?.set(order),
+      colour: order => native?.tools?.colour(order),
+      panel: order => native?.tools?.panel(order),
       async close() { app.settle(); await drafts.finish(); await app.host.closed(); }
     });
     app.host?.state();

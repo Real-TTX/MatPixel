@@ -1,5 +1,5 @@
-/* The parts of the window that the app around the editor draws itself (docs/HOST.md, "Parts the app draws"). So far that is the head: the menus, the open pictures, saving and export. The page
-   sends what they show and does what somebody chose in them. */
+/* The parts of the window that the app around the editor draws itself (docs/HOST.md, "Parts the app draws"): the head with the menus, the open pictures, saving and export, and the tools
+   (native-tools.js). The page sends what they show and does what somebody chose in them. */
 import { t } from './texts.js';
 import { COMMANDS, firstKey, hint, keyText, run } from './commands.js';
 import { smallPng } from '../core/io.js';
@@ -8,6 +8,7 @@ import { closePicture } from './dialogs.js';
 import { isTyping } from './keys.js';
 import { closeMenu } from './menu.js';
 import { menuBar } from './menus.js';
+import { Tools } from './native-tools.js';
 
 const asking = () => !!document.querySelector('dialog[open]');
 
@@ -20,10 +21,13 @@ function told(item) {
 
 const keys = () => Object.fromEntries(Object.entries(COMMANDS).flatMap(([id, { keys: all }]) => all.map(key => [key, id])));
 
-export class Head {
-  /** state: what the parts of the window share (editor.js); its `acting` says that a tool is at work. */
-  constructor(app, state) {
+export class Native {
+  /** state: what the parts of the window share (editor.js); its `acting` says that a tool is at work. sheets: colour and layers as drawers. */
+  constructor(app, state, sheets) {
     Object.assign(this, { app, state, told: new Map(), waiting: false, sending: null });
+    this.parts = [['native/menus', () => this.menus()], ['native/head', () => this.head()]];
+    this.tools = app.host.draws('tools') ? new Tools(app, state, sheets, this) : null;
+    if (this.tools) { this.parts.push(['native/tools', () => this.tools.all()], ['native/tool', () => this.tools.now()]); }
     app.on('pictures document tool session busy saving files changed places', () => this.soon());
     for (const name of ['focusin', 'focusout']) { document.addEventListener(name, () => this.soon()); }
     new MutationObserver(() => this.soon()).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'], childList: false });
@@ -43,8 +47,8 @@ export class Head {
   /** What is new, one request after the other: the last one counts. */
   send() {
     this.sending = (this.sending || Promise.resolve()).then(async () => {
-      for (const [path, value] of [['native/menus', this.menus()], ['native/head', this.head()]]) {
-        const text = JSON.stringify(value);
+      for (const [path, make] of this.parts) {
+        const value = make(), text = JSON.stringify(value);
         if (this.told.get(path) === text) { continue; }
         await this.app.service.post(path, value);
         this.told.set(path, text);

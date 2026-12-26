@@ -10,8 +10,8 @@ const c = checks();
 const files = new Map(), asked = [], states = [], clipboard = { png: null };
 /** A place of the program (docs/HOST.md, Places): one folder, and what is saved goes into it; and the settings of the editor. */
 const cloud = { shown: false, kept: [], seen: [] }, settings = { value: null, stamp: '' };
-/** What the page tells of the part "head", when this host draws it: /Editor?native. */
-const drawn = { menus: null, head: null, small: new Map(), count: 0 };
+/** What the page tells of the parts this host draws: "head" with /Editor?native, "tools" as well with /Editor?native=tools. states: every state of the tools. */
+const drawn = { menus: null, head: null, tools: null, tool: null, states: [], small: new Map(), count: 0 };
 let listeners = [], next = null, count = 0, stamps = 0, refused = null;
 const put = (name, bytes) => { const id = `f${++count}`; files.set(id, { id, name, folder: 'Bilder', bytes, stamp: bytes ? `s${++stamps}` : '', preview: null }); return id; };
 const told = id => { const { bytes, preview, ...f } = files.get(id); return { ...f, size: bytes?.length ?? 0 }; };
@@ -70,7 +70,7 @@ const server = http.createServer((req, res) => {
     }
     const answer = await fetch(base + req.url, { headers: { 'Accept-Language': 'de' } }), kind = answer.headers.get('content-type') || '';
     let bytes = Buffer.from(await answer.arrayBuffer());
-    if (path === '/Editor') { bytes = Buffer.from(bytes.toString('utf8').replace(/(<script[^>]*id="mp-config"[^>]*>)([\s\S]*?)(<\/script>)/, (_, a, json, z) => a + JSON.stringify({ ...JSON.parse(json), host: { name: 'MatPixel', os: 'windows', reads: ['heic'], writes: [], ...(req.url.includes('native') ? { native: ['head'] } : {}) } }).replaceAll('<', '\\u003c') + z)); }
+    if (path === '/Editor') { bytes = Buffer.from(bytes.toString('utf8').replace(/(<script[^>]*id="mp-config"[^>]*>)([\s\S]*?)(<\/script>)/, (_, a, json, z) => a + JSON.stringify({ ...JSON.parse(json), host: { name: 'MatPixel', os: 'windows', reads: ['heic'], writes: [], ...(req.url.includes('native') ? { native: req.url.includes('native=tools') ? ['head', 'tools'] : ['head'] } : {}) } }).replaceAll('<', '\\u003c') + z)); }
     const csp = answer.headers.get('content-security-policy');
     res.writeHead(answer.status, { 'Content-Type': kind, ...(csp ? { 'Content-Security-Policy': csp } : {}) });
     res.end(bytes);
@@ -79,11 +79,53 @@ const server = http.createServer((req, res) => {
 
 function native(what, id, body) {
   drawn.count++;
-  if (what === 'pictures') { drawn.small.set(id, body); } else { drawn[what] = JSON.parse(body); }
+  if (what === 'pictures') { drawn.small.set(id, body); } else { drawn[what] = JSON.parse(body); if (what === 'tool') { drawn.states.push(drawn.tool); } }
   return [204];
 }
 
 const wait = async (test, what, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end;) { if (await test()) { return c.ok(true, what); } await new Promise(r => setTimeout(r, 50)); } return c.ok(false, what); };
+
+/** The app draws the tools as well: the tools, their options, the colours, the zoom. */
+async function tools(browser, url) {
+  Object.assign(drawn, { menus: null, head: null });
+  const { context, page, problems } = await open(browser, url + '?native=tools', { viewport: { width: 1280, height: 800 } }), shot = name => { const at = args.indexOf('--out'); return at >= 0 && page.screenshot({ path: `${args[at + 1]}/${name}.png` }); };
+  let n = 0;
+  const order = (name, data) => { send(name, { ...data, n: ++n }); return wait(() => drawn.tool.n >= n, `${name} ${Object.values(data).join(' ')}`); }, set = (tool, key, value, live) => order('set', { tool, key, value, live }), own = () => page.evaluate(() => matpixel.tools);
+  page.setDefaultTimeout(12000); await page.waitForSelector('#mp-editor[data-ready]'); await wait(() => drawn.tools && drawn.tool && drawn.head, 'the tools and their state arrive');
+  const all = drawn.tools.tools, options = all.flatMap(tool => tool.options), icons = [...all, ...options, ...options.flatMap(o => o.options || [])].map(x => x.icon).filter(Boolean);
+  c.equal(all.map(tool => tool.id), await page.evaluate(() => Object.keys(matpixel.tools)), 'every tool, in the order of the bar'); c.equal(all.find(tool => tool.id === 'brush').hint, 'Pinsel (B)', 'with its key');
+  c.equal(await page.evaluate(names => names.filter(name => !document.getElementById(`mat-i-${name}`)), icons), [], 'every icon is in the sprites'); c.ok(options.every(o => o.label && !o.label.startsWith('Js.') && (o.key || o.kind === 'hint')), 'every option has words and a key');
+  c.equal([...new Set(options.map(o => o.kind))].sort(), ['button', 'choice', 'font', 'hint', 'list', 'number', 'slider', 'toggle'], 'the kinds of the contract'); c.ok(options.filter(o => ['slider', 'number'].includes(o.kind)).every(o => o.max > o.min && o.step > 0), 'and every number its limits');
+  await wait(() => drawn.tools.tools.find(tool => tool.id === 'text').options[0].options.some(o => o.group !== 'MatPixel'), 'the fonts of the computer come a moment later');
+
+  await page.evaluate(() => matpixel.create({ name: 'Eins', width: 400, height: 300, background: { r: 200, g: 30, b: 60 } })); await wait(() => drawn.head.pictures.length === 1 && drawn.tool.zoom === '100 %', 'a picture, and its zoom');
+  c.equal(await page.evaluate(() => { const r = document.querySelector('.mp-stage').getBoundingClientRect(); return [r.left, r.top, innerWidth - r.right, innerHeight - r.bottom, document.querySelectorAll('.mp-bar--tools, .mp-bar--options, .mp-bar--zoom, .mp-head').length]; }), [0, 0, 280, 0, 0], 'the canvas begins at the corner, no bar is left'); await shot('tools');
+  await order('tool', { id: 'brush' }); c.equal([drawn.tool.id, drawn.tool.panels.length, drawn.tool.bare], ['brush', 0, false], 'the brush');
+  await set('brush', 'size', 640, true); c.equal([drawn.tool.values.size, (await own()).brush.size], [640, 640], 'a size'); await set('brush', 'size', 5000, false); c.equal(drawn.tool.values.size, 1000, 'in its limits');
+  await set('eraser', 'size', 7, false); await set('brush', 'constructor', 7, false); await set('brush', 'opacity', 'x', false); await order('tool', { id: 'constructor' }); c.equal([drawn.tool.id, drawn.tool.values.opacity, (await own()).eraser.size], ['brush', 1, 60], 'what makes no sense changes nothing, and is answered');
+  await order('tool', { id: 'clone' }); await set('clone', 'source'); c.equal(drawn.tool.on, ['source'], 'a button that stays pressed'); await set('clone', 'source'); c.equal(drawn.tool.on, [], 'and is let go');
+  await order('tool', { id: 'select' }); c.equal(drawn.tool.hidden, ['tolerance', 'connected', 'all'], 'options without a use'); await set('select', 'form', 'wand'); c.equal(drawn.tool.hidden, [], 'now they have one');
+
+  // a slider that moves is one step in the history, and only its end
+  await order('tool', { id: 'shape' }); await page.mouse.move(400, 300); await page.mouse.down(); await page.mouse.move(520, 380, { steps: 4 }); await page.mouse.up(); await wait(() => page.evaluate(() => matpixel.layer.kind === 'shape'), 'a shape');
+  const steps = () => page.evaluate(() => matpixel.history.entries.length), before = await steps();
+  for (const radius of [5, 10, 15]) { await set('shape', 'radius', radius, true); } c.equal(await steps(), before, 'while it moves nothing is kept'); await set('shape', 'radius', 20, false); await wait(async () => await steps() === before + 1, 'its end is one step');
+  c.equal(await page.evaluate(() => matpixel.layer.shape.radius), 20, 'of the shape'); send('run', { id: 'undo' }); await wait(() => drawn.tool.values.radius === 0, 'undo brings the old value back into the bar');
+
+  // one after the other without waiting: the state never goes back behind an order it has answered
+  drawn.states.length = 0; const last = n + 40; while (n < last) { send('set', { tool: 'shape', key: 'width', value: n - last + 60, live: false, n: ++n }); } await wait(() => drawn.tool.n === n && drawn.tool.values.width === 59, 'forty orders at once');
+  c.ok(drawn.states.every((s, i, list) => !i || s.n >= list[i - 1].n) && drawn.states.length < 40, `answered in order with ${drawn.states.length} states`);
+  await order('colour', { id: 'back' }); c.equal(drawn.tool.colours.map(x => [x.id, x.on]), [['fore', false], ['back', true]], 'the other colour'); await page.evaluate(() => matpixel.setColour('fore', { r: 255, g: 0, b: 128 })); await wait(() => drawn.tool.colours[0].colour === '#ff0080', 'a colour of the page');
+  send('run', { id: 'zoomIn' }); await wait(() => drawn.tool.zoom !== '100 %', 'the zoom'); send('run', { id: 'panels' }); await wait(() => drawn.tool.bare, 'without bars'); send('run', { id: 'panels' }); await wait(() => !drawn.tool.bare, 'and with them');
+  send('run', { id: 'new' }); await page.locator('dialog[open]').waitFor(); await order('tool', { id: 'hand' }); c.equal(drawn.tool.id, 'shape', 'a question comes first'); await page.keyboard.press('Escape'); await wait(() => !drawn.head.typing, 'and is gone');
+
+  await page.setViewportSize({ width: 900, height: 700 }); await wait(() => drawn.tool.panels.map(p => p.id).join() === 'colour,layers', 'narrow: colour and layers have buttons');
+  await order('panel', { id: 'layers' }); c.ok(await page.isVisible('.mp-panel--layers') && drawn.tool.panels[1].on, 'they open'); await shot('tools-narrow'); await page.locator('.mp-canvas').click({ position: { x: 60, y: 500 } }); await wait(() => !drawn.tool.panels[1].on, 'and close');
+  await order('colour', { id: 'fore' }); c.ok(await page.isVisible('.mp-panel--colour'), 'a colour opens its panel');
+  Object.assign(drawn, { tools: null, tool: null }); await page.reload(); await wait(() => drawn.tools && drawn.tool?.n === 0, 'after a reload everything is sent again, from 0');
+  c.equal(problems, [], 'no errors of the page without bars');
+  await context.close().catch(() => {});
+}
 
 /** The app draws the head itself: menus, open pictures, saving, export. */
 async function head(browser, url) {
@@ -108,6 +150,7 @@ async function head(browser, url) {
 
   run('addLayer'); await wait(() => !off('undo') && drawn.head.pictures[0].unsaved, 'a layer, and something to undo'); run('lockLayer'); await wait(() => drawn.head.on.includes('lockLayer') && drawn.head.marks.includes('lockLayer'), 'a tick');
   run('undo'); run('undo'); await wait(() => off('undo') && !off('redo') && !drawn.head.on.length, 'undone'); run('nothing'); run('constructor');
+  await page.evaluate(() => matpixel.setTool('brush')); await page.locator('.mp-bar--options .mat-range').first().evaluate(range => { range.value = range.max; for (const name of ['input', 'change']) { range.dispatchEvent(new Event(name)); } }); c.equal(await page.evaluate(() => matpixel.tools.brush.size), 1000, 'the slider of the size goes to its end');
   await page.evaluate(() => matpixel.setTool('shape')); const field = page.locator('.mp-bar--options input[type=number]:visible').first(); await field.click(); await wait(() => drawn.head.typing === 'field', 'somebody writes');
   c.equal(await page.evaluate(() => ['d', 'z'].map(key => { const e = new KeyboardEvent('keydown', { key, code: `Key${key.toUpperCase()}`, ctrlKey: true, bubbles: true, cancelable: true }); document.activeElement.dispatchEvent(e); return e.defaultPrevented; })), [true, false], 'the menu of a system does not take the keys of the picture then, but undo stays with the field');
   await page.locator('.mp-canvas').click(); await wait(() => !drawn.head.typing, 'and is done');
@@ -201,6 +244,7 @@ async function head(browser, url) {
   c.equal(problems.filter(p => !/409|401/.test(p)), [], 'no errors of the page'); c.equal(drawn.count, 0, 'an app that draws nothing hears nothing of it');
   await context.close().catch(() => {});
   try { await head(browser, url); } catch (e) { c.ok(false, `the head stopped: ${e.message.split('\n')[0]} (${/host\.js:(\d+)/.exec(e.stack)?.[1]})`); }
+  try { await tools(browser, url); } catch (e) { c.ok(false, `the tools stopped: ${e.message.split('\n')[0]} (${/host\.js:(\d+)/.exec(e.stack)?.[1]})`); }
   await browser.close().catch(() => {}); listeners.forEach(r => r.end()); server.close(); server.closeAllConnections?.();
   c.done('host');
 })();

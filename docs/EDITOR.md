@@ -26,6 +26,7 @@ the page (`ui/texts.js` → `t('Js.Cmd.Undo')`).
 | `document.js` | the document `{ width, height, layers, active, onMask, selection }` and what changes it. `layers` is a flat list from the bottom to the top; a group is a layer, and what lies in it has its id as `parent`. Every function gives a **new** document that shares what did not change |
 | `layers.js` | a layer as plain values and back, with everything checked: files, drafts and the clipboard use it |
 | `mask.js` | selections and masks: shapes with exact edges, add, subtract, intersect, soften |
+| `scale.js` | the place of a slider and the value it means, and how that is written |
 | `matrix.js` | 3 × 3 matrices: moving, scaling, turning, pulling a corner |
 | `history.js` | `History`: a list of documents with the name of each step; undo and redo move along it. 200 steps, 512 MB, older steps are packed as the difference to their successor |
 | `blend.js` | the blend modes, each as GLSL and as JavaScript; the JavaScript is the reference the tests compare the graphics card with. A new mode is one line in the table plus its text `Js.Blend.*` |
@@ -59,17 +60,17 @@ effects (shadow, glow, outline) and the tiles they make, `mask` the mask `{ tile
 
 | Module | Owns |
 | --- | --- |
-| `app.js` | `App` = everything the window can do to a picture, and what is chosen. It emits `pictures`, `document`, `view`, `tool`, `colour`, `setting`, `session`, `saving`, `busy`, `panels`, `layout`, `card`, `shown`, `changed`, `closed`, `files`, `places`, `settings`; the parts listen. `window.matpixel` is this object (tests) |
+| `app.js` | `App` = everything the window can do to a picture, and what is chosen. It emits `pictures`, `document`, `view`, `tool`, `colour`, `setting`, `session`, `saving`, `busy`, `panels`, `layout`, `card`, `shown`, `sheet`, `changed`, `closed`, `files`, `places`, `settings`; the parts listen. `window.matpixel` is this object (tests) |
 | `edit.js` | what one can do to the picture: selection, clipboard, layers, masks, effects, sizes. Every function makes one step of the history |
 | `tools/` | one file per family of tools; `index.js` says what a tool is |
 | `overlay.js`, `context.js`, `card.js` | what tools draw above the picture (frames, handles), the short bar at what is chosen, the card with the values of an adjustment or effect |
-| `options.js` | the bar with the settings of the tool, a list of controls per tool |
+| `options.js` | the bar with the settings of the tool. What is in it is data (`toolOptions`), for this bar and for the one an app draws; how a slider becomes a value is in `core/scale.js` |
 | `save.js` | open, save, save as, export, clipboard. Where a picture is kept: `{ kind: 'host' }`, `{ kind: 'web' }` (My pictures), `{ kind: 'handle' }` or nowhere; giving a photo back to the app it came from (`give`); the addresses `/Editor#picture=` and `#edit=` |
 | `service.js`, `places.js` | the requests of `docs/HOST.md` to whoever answers them (the app around the editor or the MatPixel server), and the places one can open from and save to: My pictures, MatCloud, MatPhoto, a folder. Without an account and without an app there is none, and everything goes through the dialogs of the system |
 | `browse.js`, `share.js` | the dialogs for opening and saving at a place, and the link to view |
 | `sync.js` | brushes, colours and the arrangement are the same on every computer: what changed goes away after 2.5 s, what another computer changed arrives with a new stamp. Taking it over is not a change: only what differs from what the server has is sent (`known`) |
 | `host.js` | the app around the editor (MatPixel Desktop), `docs/HOST.md`. In a browser `app.host` is null |
-| `native.js` | the parts of the window the app around the editor draws itself (so far the header): sends what they show, does what somebody chose there |
+| `native.js`, `native-tools.js` | the parts of the window the app around the editor draws itself, the header and the tools with their options: send what they show, do what somebody chose there |
 | `fonts.js` | the fonts of the text tool and those of this computer |
 | `commands.js` | every command once: text, icon, keys, when it can run, what it does. The menu, the buttons, the keyboard and the list of shortcuts read it |
 | `bars.js` | the header (file, pictures, zoom, export), the tools, the start card |
@@ -99,6 +100,7 @@ else calls `app.settle()` first. The picture on the screen comes from `app.previ
 - **Floating** (`.is-floating` on `.mp-ed`, menu "Floating bars", `app.setFloating`, kept in `localStorage` `mp-layout`): the canvas fills the window, the same parts are cards above it and make way
   for the brush (`.is-veiled`).
 - **Headless** (`.is-headless`, only inside an app that draws the header, `docs/HOST.md`): no `.mp-head`; undo, redo and the zoom stand at the end of the options (`barEnd`), nothing floats.
+- **Toolless** (`.is-toolless`, when the app draws the tools, too): the canvas begins at the left and at the top; no tools, no options, no `barEnd`.
 - Below 1100 px colour and layers are drawers with buttons in the header; below 760 px the tools are at the bottom and colour and layers are sheets (a fitted picture moves into the part above them).
 - **Tab** hides everything but the picture.
 - `app.free()` is the part of the canvas nothing covers: fitting and zooming use it.

@@ -102,10 +102,14 @@ export function picturesBar(app) {
 const initials = name => name.trim().split(/\s+/).filter((w, i, all) => i === 0 || i === all.length - 1).map(w => [...w][0].toUpperCase()).join('');
 
 /** On narrow windows colour and layers are drawers: the buttons that open them. */
+export const PANELS = [['colour', 'Js.Panel.Colour', 'palette'], ['layers', 'Js.Panel.Layers', 'layers']];
 export function panelButtons(sheets) {
-  return [['colour', t('Js.Panel.Colour'), 'palette'], ['layers', t('Js.Panel.Layers'), 'layers']].map(([name, text, mark]) =>
+  return PANELS.map(([name, text, mark]) => [name, t(text), mark]).map(([name, text, mark]) =>
     el('button.mp-btn.mp-only-narrow', { title: text, 'aria-label': text, 'aria-expanded': 'false', 'data-sheet': name, onclick: () => sheets.toggle(name) }, icon(mark)));
 }
+
+/** The zoom as it is written. */
+export const zoomText = app => { const z = app.engine.view.z * 100; return `${z < 10 ? Math.round(z * 10) / 10 : Math.round(z)} %`; };
 
 /** Undo, redo and the zoom beside the settings of the tool, when the header belongs to the app around the editor. */
 export const barEnd = (app, sheets) => el('div.mp-bar.mp-bar--end', {}, panelButtons(sheets), commandButton(app, 'undo'), commandButton(app, 'redo'), el('span.mp-bar__line'), zoomBar(app));
@@ -143,7 +147,7 @@ export function toolBar(app, state, sheets) {
 
 export function zoomBar(app) {
   const value = el('button.mp-zoom', { title: hint('actual'), onclick: () => run(app, 'actual') });
-  const show = () => { const z = app.engine.view.z * 100; value.textContent = `${z < 10 ? Math.round(z * 10) / 10 : Math.round(z)} %`; value.setAttribute('aria-label', t('Js.Zoom.Value', value.textContent)); };
+  const show = () => { value.textContent = zoomText(app); value.setAttribute('aria-label', t('Js.Zoom.Value', value.textContent)); };
   const node = el('div.mp-bar.mp-bar--zoom', { role: 'group', 'aria-label': t('Js.Panel.Zoom') }, commandButton(app, 'zoomOut'), value, commandButton(app, 'zoomIn'), commandButton(app, 'fit'));
   app.on('view', show);
   app.on('pictures', () => { node.hidden = !app.picture; });
