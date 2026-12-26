@@ -10,7 +10,7 @@ const c = checks();
 const files = new Map(), asked = [], states = [], clipboard = { png: null };
 /** A place of the program (docs/HOST.md, Places): one folder, and what is saved goes into it; and the settings of the editor. */
 const cloud = { shown: false, kept: [], seen: [] }, settings = { value: null, stamp: '' };
-let listeners = [], next = null, count = 0, stamps = 0;
+let listeners = [], next = null, count = 0, stamps = 0, refused = null;
 const put = (name, bytes) => { const id = `f${++count}`; files.set(id, { id, name, folder: 'Bilder', bytes, stamp: bytes ? `s${++stamps}` : '', preview: null }); return id; };
 const told = id => { const { bytes, preview, ...f } = files.get(id); return { ...f, size: bytes?.length ?? 0 }; };
 const send = (name, data = {}) => listeners.forEach(r => r.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`));
@@ -47,7 +47,7 @@ function file(method, id, what, body, headers) {
   if (!f) { return [404, { error: 'gone' }]; }
   if (what === 'preview') { f.preview = body; return [204]; }
   if (method === 'GET') { return f.bytes ? [200, f.bytes, { 'X-Stamp': f.stamp, 'X-Name': encodeURIComponent(f.name) }] : [404, { error: 'gone' }]; }
-  if (headers['x-stamp'] !== '*' && headers['x-stamp'] !== f.stamp) { return [409, { error: 'changed', file: told(id) }]; }
+  if (headers['x-stamp'] !== '*' && headers['x-stamp'] !== f.stamp) { refused?.(); return [409, { error: 'changed', file: told(id) }]; }
   f.bytes = body; f.stamp = `s${++stamps}`;
   return [200, told(id)];
 }
@@ -141,8 +141,9 @@ const wait = async (test, what, ms = 15000) => { for (const end = Date.now() + m
     await page.goto('about:blank'); await page.goto(url); await ready(); await page.waitForFunction(() => matpixel.pictures.length === 2);
     await page.evaluate(id => matpixel.select(matpixel.pictures.find(p => p.file?.id === id)), own.id); await idle();
     c.equal(await pixel(), [230, 120, 0, 255], 'the last colour is there after a restart'); c.ok(await unsaved(), 'and still unsaved');
-    // a file changed meanwhile is not simply replaced
-    await page.keyboard.press('Control+s'); await page.locator('dialog[open]').waitFor(); c.ok(own.bytes === mine || own.bytes.equals(mine), 'the file of somebody else is still there');
+    // a file changed meanwhile is not simply replaced; the app hears of it in the moment it is saved
+    refused = () => send('changed', { file: told(own.id) });
+    await page.keyboard.press('Control+s'); await page.locator('dialog[open]').waitFor(); await page.locator('dialog[open] .mat-btn--danger').waitFor(); c.ok(own.bytes === mine || own.bytes.equals(mine), 'the file of somebody else is still there');
     send('changed', { file: told(own.id) }); await page.waitForTimeout(500); c.equal(await page.locator('dialog[open]').count(), 1, 'and one question about it, not two'); await page.keyboard.press('Escape');
   } catch (e) { c.ok(false, `stopped: ${e.message.split('\n')[0]} (${/host\.js:(\d+)/.exec(e.stack)?.[1]})`); }
   c.equal(problems.filter(p => !/409|401/.test(p)), [], 'no errors of the page');

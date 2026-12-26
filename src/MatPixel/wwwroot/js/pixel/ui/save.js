@@ -109,11 +109,7 @@ async function write(app, file, blob, force = false) {
   if (isKept(file)) {
     try { return await app.places.write(file, blob, { force }); } catch (e) {
       if (e.message !== 'changed') { throw e; }
-      // the app may tell the page of the same change now: this question is the answer to it
-      asking.set(file.id, file.stamp);
-      let yes;
-      try { yes = await overwrite(file.name); } finally { asking.delete(file.id); }
-      return yes ? write(app, file, blob, true) : undefined;
+      return await overwrite(file.name) ? write(app, file, blob, true) : undefined;
     }
   }
   const { handle, stamp } = file;
@@ -130,11 +126,14 @@ async function write(app, file, blob, force = false) {
 /** Saves the picture as a .matpixel; ask: into another file. A photo of another app that has no file of its own goes back to that app. True when it is saved. */
 export async function save(app, { ask = false, picture = app.picture, ...where } = {}) {
   if (!ask && !picture.file && picture.edit) { return give(app, picture); }
-  let file = ask ? null : picture.file;
+  let file = ask ? null : picture.file, held = null;
   try {
     file ??= await place(app, picture.name, where);
     if (!file) { return false; }
     const { doc, revision } = picture.history;
+    // the app may tell the page of a change while it saves: whoever saves is asked once, by write(), and not a second time by reload()
+    if (asking.has(file.id)) { return false; }
+    if (isKept(file)) { asking.set(file.id, file.stamp); held = file.id; }
     const done = await app.work(async () => {
       const written = await write(app, file, await saveArchive(app.engine, doc));
       if (written) {
@@ -154,7 +153,7 @@ export async function save(app, { ask = false, picture = app.picture, ...where }
     if (e.message === 'gone') { picture.file = null; }
     MatUi.toast(problemOf(e, file?.name ?? picture.name), { tone: 'danger' });
     return false;
-  }
+  } finally { if (held) { asking.delete(held); } }
 }
 
 /** The small picture for lists, and for a place with links the one somebody with the link sees. */
