@@ -271,6 +271,12 @@ const parts = {
     await page.keyboard.press('m'); const before = await page.evaluate(() => matpixel.layer.text.matrix.slice(0, 6)); await stroke(page, [[150, 190], [250, 290]]); const after = await page.evaluate(() => matpixel.layer.text.matrix.slice(0, 6));
     c.ok(near([after[2] - before[2], after[5] - before[5]], [100, 100], 8) && await page.evaluate(() => matpixel.layer.kind) === 'text', 'moved it is still a text');
     await use(page, 'text'); for (const font of ['Lora', 'Inter']) { await page.selectOption('.mp-font', font).catch(() => c.ok(false, `the font ${font} is in the list`)); await page.waitForTimeout(300); await idle(page); } await shot(page, 'text');
+    // somebody is faster than the font: the text gets it when it is there, still as one step
+    await page.route(/Cinzel/, async route => { await new Promise(r => setTimeout(r, 700)); await route.continue(); }); const { steps } = await state(page);
+    await page.evaluate(() => { matpixel.tools.text.font = 'Cinzel'; matpixel.settle(); matpixel.activate(matpixel.doc.layers[0].id); }); await page.mouse.click(...await at(page, 300, 480)); await page.keyboard.type('Eilig'); await page.keyboard.press('Escape'); await idle(page);
+    const width = () => page.evaluate(() => { let from = 800, to = 0; for (let y = 440; y < 520; y += 4) { for (let x = 290; x < 800; x++) { if (matpixel.engine.pixel(x, y)[1] < 200) { from = Math.min(from, x); to = Math.max(to, x); } } } return to - from; });
+    const early = await width(); await page.waitForFunction(() => document.fonts.check('700 50px "Cinzel"')); await page.waitForTimeout(150); await idle(page); const there = await width();
+    c.ok(early > 20 && there > early + 5, `drawn again with its own font (${early} px, then ${there} px)`); c.equal((await state(page)).steps, steps + 1, 'in the same step'); await run(page, 'removeLayer');
     await use(page, 'text'); await page.mouse.click(...await at(page, 600, 500)); await page.keyboard.press('Escape'); await idle(page); c.equal((await state(page)).layers.length, 2, 'an empty text leaves nothing');
     await use(page, 'brush'); await page.mouse.click(...await at(page, 400, 400)); c.ok(await page.isVisible('.mat-toast'), 'the brush says why it does not paint on a text');
     await run(page, 'toPixels'); c.equal((await kinds(page))[1], 'pixels', 'and it can become pixels');

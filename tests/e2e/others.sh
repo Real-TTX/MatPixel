@@ -11,8 +11,8 @@ unzip -p "$to/plain.ora" mergedimage.png > "$to/want.png"
 flat() { convert "$1" -background white -alpha remove -alpha off -depth 8 "$2"; }
 flat "$to/want.png" "$to/want-flat.png"
 
-# The share of pixels that differ by more than 4 %, on white. Krita has to show the same. GIMP mixes what is half transparent in linear light (it gets lighter than in every other
-# program) and leaves out the shadow of a PSD, so there it is only a rough check: the size, the place of everything, the layers.
+# The share of pixels that differ by more than 4 %, on white. Krita has to show the same, only in a PSD it forgets the opacity of groups. GIMP mixes what is half transparent in
+# linear light (it gets lighter than in every other program) and leaves out the shadow of a PSD, so there it is a rough check: the size, the place of everything, the layers.
 check() { # name, picture, most differing pixels in %
   if [ ! -s "$2" ]; then echo "FAILED $1: no picture"; failed=1; return; fi
   flat "$2" "$2.flat.png"
@@ -31,7 +31,7 @@ convert "$to/want-flat.png" -negate "$to/other.png"; before=$failed; check 'the 
 
 for f in plain.ora renamed.ora layers.psd; do
   timeout 180 xvfb-run -a env QT_QPA_PLATFORM=xcb krita "$to/$f" --export --export-filename "$to/krita-$f.png" > "$to/krita-$f.log" 2>&1 || tail -5 "$to/krita-$f.log"
-  check "Krita $f" "$to/krita-$f.png" 1
+  check "Krita $f" "$to/krita-$f.png" $([ "$f" = layers.psd ] && echo 6 || echo 0)
   timeout 180 gimp-console -i --quit --batch-interpreter=python-fu-eval -b "
 from gi.repository import Gio
 image = Gimp.file_load(Gimp.RunMode.NONINTERACTIVE, Gio.File.new_for_path('$to/$f'))

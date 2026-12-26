@@ -120,7 +120,7 @@ export function text(app, state, { redraw, stage }) {
 
   /** A value of the bar or a colour: for the text that is being written, else for the one that is active. */
   async function set(values, live, key) {
-    if (values.font) { await loadFont(values.font); }
+    await loadFont(values.font || app.subject?.text?.font);
     if (app.tool !== 'text') { return; }
     const open = writing(), { layer, doc } = app;
     if (open) { open.change(values); return; }

@@ -1,17 +1,19 @@
 /* The fonts of the text tool: sixteen of our own (css/fonts.css; a file comes only when a text needs it) and those of this computer. */
+import { askForFonts, drawnTooEarly } from '../core/draw.js';
+import { redrawn } from './edit.js';
 import { t } from './texts.js';
 
 export const FONTS = ['Inter', 'Nunito', 'Poppins', 'Baloo 2', 'Fredoka', 'Lora', 'Cormorant Garamond', 'Cinzel', 'Abril Fatface', 'Anton', 'Bebas Neue', 'Amatic SC', 'Patrick Hand', 'Great Vibes', 'Permanent Marker', 'IBM Plex Mono'];
 // a page may not ask which fonts there are, but it can see whether one of these changes how wide a text is
 const COMMON = ['Arial', 'Arial Black', 'Avenir Next', 'Bahnschrift', 'Calibri', 'Cambria', 'Comic Sans MS', 'Consolas', 'Courier New', 'Futura', 'Georgia', 'Gill Sans', 'Helvetica Neue', 'Impact', 'Segoe UI', 'Tahoma', 'Times New Roman', 'Trebuchet MS', 'Verdana'];
 
-const loading = new Map();
+const loading = new Map(), arrived = [];
 /** Loads the files of a family; a font of the computer is there already. */
 export function loadFont(family) {
   if (!FONTS.includes(family)) { return Promise.resolve(); }
   if (!loading.has(family)) {
     const wanted = ['400', '700', 'italic 400', 'italic 700'].map(style => document.fonts.load(`${style} 40px "${family}"`));
-    loading.set(family, Promise.all(wanted).catch(e => { loading.delete(family); console.warn('font', family, e); }));
+    loading.set(family, Promise.all(wanted).then(() => { arrived.forEach(f => f(family)); }).catch(e => { loading.delete(family); console.warn('font', family, e); }));
   }
   return loading.get(family);
 }
@@ -35,4 +37,12 @@ export function startFonts(app) {
   };
   app.on('document pictures tool', load);
   load();
+  // somebody was faster than the font: what was drawn without it is drawn again, as a part of the same step
+  askForFonts(font => document.fonts.check(font));
+  arrived.push(family => {
+    const { session, history, doc } = app, late = l => l?.kind === 'text' && l.text.font === family && drawnTooEarly.has(l.text);
+    if (session) { if (late(session.draft)) { session.change({}); } return; }
+    const next = doc && !history.canRedo ? doc.layers.filter(late).reduce((all, l) => redrawn(app, all, { ...l, text: { ...l.text } }), doc) : doc;
+    if (next !== doc && history.amend(next)) { app.engine.show(next); app.changed(); }
+  });
 }

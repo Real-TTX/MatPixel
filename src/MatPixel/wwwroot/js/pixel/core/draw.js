@@ -140,8 +140,15 @@ function tilesOf(box, matrix, width, height, draw) {
   return out;
 }
 
+let there = () => true;
+/** The texts that were drawn while their font was still on its way, so with another one. */
+export const drawnTooEarly = new WeakSet();
+/** test(css): is this font at hand? The window knows; without one (the checks) every font is. */
+export const askForFonts = test => { there = test; };
+
 export function textTiles(text, width, height) {
   if (!text.content.trim()) { return new Map(); }
+  if (!there(fontOf(text))) { drawnTooEarly.add(text); }
   const { box, height: line, base, lines } = layOut(text);
   // letters may reach out of their box: slanted ones, long tails
   return tilesOf(inflate(box, text.size * 0.6), text.matrix, width, height, ctx => {
