@@ -275,7 +275,7 @@ const parts = {
     let send; const go = new Promise(r => { send = r; }); await page.route(/Cinzel/, async route => { await go; await route.continue(); }); const { steps } = await state(page);
     await page.evaluate(() => { matpixel.tools.text.font = 'Cinzel'; matpixel.settle(); matpixel.activate(matpixel.doc.layers[0].id); }); await page.mouse.click(...await at(page, 300, 480)); await page.keyboard.type('Eilig'); await page.keyboard.press('Escape'); await idle(page);
     const width = () => page.evaluate(() => { let from = 800, to = 0; for (let y = 440; y < 520; y += 4) { for (let x = 290; x < 800; x++) { if (matpixel.engine.pixel(x, y)[1] < 200) { from = Math.min(from, x); to = Math.max(to, x); } } } return to - from; });
-    const early = await width(); send(); await page.waitForFunction(() => document.fonts.check('700 50px "Cinzel"')); await page.waitForTimeout(150); await idle(page); const there = await width();
+    c.ok(!await page.evaluate(() => document.fonts.check('400 50px "Cinzel"') || document.fonts.check('700 50px "Cinzel"')), 'the font is still on its way'); const early = await width(); send(); await page.waitForFunction(() => document.fonts.check('700 50px "Cinzel"')); await page.waitForTimeout(150); await idle(page); const there = await width();
     c.ok(early > 20 && there > early + 5, `drawn again with its own font (${early} px, then ${there} px)`); c.equal((await state(page)).steps, steps + 1, 'in the same step'); await run(page, 'removeLayer'); await page.evaluate(() => matpixel.activate(matpixel.doc.layers[1].id));
     await use(page, 'text'); await page.mouse.click(...await at(page, 600, 500)); await page.keyboard.press('Escape'); await idle(page); c.equal((await state(page)).layers.length, 2, 'an empty text leaves nothing');
     await use(page, 'brush'); await page.mouse.click(...await at(page, 400, 400)); c.ok(await page.isVisible('.mat-toast'), 'the brush says why it does not paint on a text');
@@ -552,7 +552,7 @@ const parts = {
     if (only.length && !only.includes(name)) { continue; }
     const t0 = Date.now();
     const folder = name === 'handles' ? fs.mkdtempSync(path.join(os.tmpdir(), 'matpixel-')) : null;
-    const { context, page, problems } = await open(folder ? await launchKeeping(folder, { gpu }) : browser, null, name === 'phone' ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true } : { acceptDownloads: true });
+    const { context, page, problems } = await open(folder ? await launchKeeping(folder, { gpu }) : browser, null, name === 'text' ? { serviceWorkers: 'block' } : name === 'phone' ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true } : { acceptDownloads: true });
     page.setDefaultTimeout(6000);
     // the dialogs of the system cannot be answered here: the editor takes its other way
     await page.addInitScript(() => { delete window.showOpenFilePicker; delete window.showSaveFilePicker; });
