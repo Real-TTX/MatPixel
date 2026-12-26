@@ -317,7 +317,7 @@
 .mp-choice { border: 0; margin: 0; padding: 0; min-width: 0; }
 .mp-choice legend { padding: 0; margin-bottom: 6px; }
 .mp-choice__row { display: flex; flex-wrap: wrap; gap: 8px; }
-.mp-choice__item { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 14px; border: 1px solid var(--mat-border-strong); border-radius: 10px; cursor: pointer; }
+.mp-choice__item { flex: 1 1 calc((100% - 16px) / 3); display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 14px; border: 1px solid var(--mat-border-strong); border-radius: 10px; cursor: pointer; }
 .mp-choice__item input { position: absolute; opacity: 0; pointer-events: none; }
 .mp-choice__item:hover { background: var(--mat-surface-2); }
 .mp-choice__item:has(:checked) { border-color: var(--mat-app-accent); background: var(--mat-accent-soft); font-weight: 600; }

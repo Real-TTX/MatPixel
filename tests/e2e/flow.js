@@ -556,7 +556,7 @@ const parts = {
     page.setDefaultTimeout(6000);
     // the dialogs of the system cannot be answered here: the editor takes its other way
     await page.addInitScript(() => { delete window.showOpenFilePicker; delete window.showSaveFilePicker; });
-    try { await page.goto(url); await ready(page); await run(page); } catch (e) { c.ok(false, `${name} stopped: ${e.message.split('\n').slice(0, 3).join(' ')} ${(e.stack.match(/flow\.js:\d+:\d+/g) || []).join(' < ')} ${await page.evaluate(() => JSON.stringify([matpixel.busy, !!matpixel.engine.stroke, matpixel.tool, matpixel.session?.constructor.name])).catch(() => 'the page is gone')}`); await shot(page, `error-${name}`).catch(() => {}); }
+    try { await page.goto(url); await ready(page); await run(page); } catch (e) { c.ok(false, `${name} stopped: ${e.message.split('\n').slice(0, 3).join(' ')} ${(e.stack.match(/flow\.js:\d+:\d+/g) || []).join(' < ')} ${await page.evaluate(() => JSON.stringify([matpixel.busy, !!matpixel.engine.stroke, matpixel.tool, matpixel.session?.constructor.name, document.hasFocus(), document.activeElement?.outerHTML.slice(0, 80), document.querySelectorAll('input[type=file]').length, [...document.querySelectorAll('dialog, .mp-menu')].map(d => d.outerHTML.slice(0, 60))])).catch(() => 'the page is gone')}`); await shot(page, `error-${name}`).catch(() => {}); }
     const real = problems.filter(p => !(name === 'files' && /ERR_INTERNET_DISCONNECTED|Failed to fetch/.test(p)));
     c.equal(real, [], `${name}: no problems in the console`);
     console.log(`${name} ${((Date.now() - t0) / 1000).toFixed(1)} s`);

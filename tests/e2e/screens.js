@@ -22,7 +22,9 @@ async function decorate() {
       await wait();
     }
   }
-  const layer = async (name, props = {}) => { app.addLayer(); app.setLayer(app.doc.active, { name, ...props }); await wait(); };
+  const from = path => import(new URL(`/js/pixel/${path}`, location).href);
+  const [doc, draws, edit, { loadFont }] = await Promise.all(['core/document.js', 'core/draw.js', 'ui/edit.js', 'ui/fonts.js'].map(from));
+  const layer = async (name, props = {}) => { edit.addLayer(app); edit.setLayer(app, app.doc.active, { name, ...props }); await wait(); };
 
   await layer('Abendlicht', { blend: 'screen', opacity: 0.55 });
   await draw({ colour: '#ff9b3d', size: 760, hardness: 0 }, [[1420, 60]], [[1500, 420]]);
@@ -41,16 +43,14 @@ async function decorate() {
   await draw({ colour: '#ffffff', size: 11 }, heart(1130, 250, 4.2), heart(1300, 390, 2.6), heart(500, 210, 3.2), heart(360, 390, 2.2));
   await draw({ colour: '#ff5470', size: 26 }, heart(1130, 250, 2), [[1112, 246], [1130, 262], [1148, 246], [1130, 250]], [[1300, 388]]);
   // a band with words on it, both with an effect, together in a group, and an adjustment above everything
-  const from = path => import(new URL(`/js/pixel/${path}`, location).href);
-  const [doc, draws, edit, { loadFont }] = await Promise.all(['core/document.js', 'core/draw.js', 'ui/edit.js', 'ui/fonts.js'].map(from));
   await loadFont('Fredoka');
-  const { width, height } = app.doc, put = (props, text) => { app.commit(doc.addLayer(app.doc, doc.makeLayer(props)), { text, icon: 'type' }); };
-  const shape = draws.cleanShape({ form: 'rect', w: 640, h: 170, radius: 85, fill: '#ff5470', matrix: [1, 0, 140, 0, 1, 1010, 0, 0, 1] });
-  put({ kind: 'shape', name: 'Schild', shape, tiles: draws.shapeTiles(shape, width, height) }, 'Rechteck');
+  const { width, height } = app.doc, put = (props, text, icon) => { app.commit(doc.addLayer(app.doc, doc.makeLayer(props)), { text, icon }); };
+  const shape = draws.cleanShape({ form: 'rect', w: 620, h: 150, radius: 75, fill: '#ff5470', matrix: [1, 0, 60, 0, 1, 870, 0, 0, 1] });
+  put({ kind: 'shape', name: 'Schild', shape, tiles: draws.shapeTiles(shape, width, height) }, 'Rechteck', 'shapes');
   edit.setEffects(app, [{ type: 'shadow', x: 0, y: 10, blur: 30, opacity: 0.45 }]); await wait();
-  edit.groupLayer(app); app.setLayer(app.doc.active, { name: 'Schild mit Text' }); app.activate(app.doc.layers.find(l => l.name === 'Schild').id);
-  const text = draws.cleanText({ content: 'Frau Königin', font: 'Fredoka', size: 96, bold: true, colour: '#ffffff', matrix: [1, 0, 192, 0, 1, 1038, 0, 0, 1] });
-  put({ kind: 'text', name: 'Frau Königin', text, tiles: draws.textTiles(text, width, height) }, 'Text'); await wait();
+  edit.groupLayer(app); edit.setLayer(app, app.doc.active, { name: 'Schild mit Text' }); app.activate(app.doc.layers.find(l => l.name === 'Schild').id);
+  const text = draws.cleanText({ content: 'Frau Königin', font: 'Fredoka', size: 88, bold: true, colour: '#ffffff', matrix: [1, 0, 123, 0, 1, 892, 0, 0, 1] });
+  put({ kind: 'text', name: 'Frau Königin', text, tiles: draws.textTiles(text, width, height) }, 'Text', 'type'); await wait();
   app.setTool('brush'); app.setSetting('size', 46); app.setSetting('hardness', 0.8); app.setSetting('opacity', 1); app.setColour('fore', { r: 255, g: 84, b: 112 });
 }
 

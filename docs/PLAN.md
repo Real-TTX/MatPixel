@@ -64,18 +64,19 @@ Median und in Klammern der Wert, unter dem 95 % der Bilder liegen. Für 60 Bilde
 - Ohne Grafikkarte (manche Fernsitzungen, virtuelle Maschinen) sind es etwa 16 Bilder je Sekunde. Deshalb fasst der Kern die Ebenen unter der aktiven zu einem Bild zusammen
   und die darüber dann, wenn sie alle „Normal“ sind. Dann mischt er meist drei statt aller Ebenen.
 
-**Der fertige Kern, gemessen am 26.12.2026** (`tests/e2e/speed.js`): 24 MP, jede Ebene voll, vier Mischmodi, Pinsel mit 200 px, Fenster 1920 × 1080. „Unter 16,7 ms“ ist der Anteil der Bilder beim Malen.
+**Version 1 nach Etappe 2, gemessen am 26.12.2026** (`tests/e2e/speed.js`): 24 MP, jede Ebene voll, vier Mischmodi, Pinsel mit 200 px, Fenster 1920 × 1080. „Unter 16,7 ms“ ist der Anteil der Bilder beim Malen.
 
 | Wo | Ebenen | Malen, ganzes Bild sichtbar | unter 16,7 ms | Malen bei 100 % | unter 16,7 ms | Bild verschieben |
 | --- | --- | --- | --- | --- | --- | --- |
-| WebView2, Radeon 610M | 4 | 0,9 ms (12,3) | 97 % | 0,9 ms (1,9) | 100 % | 4,7 ms (5,5) |
-| WebView2, Radeon 610M | 8 | 1,0 ms (7,4) | 97 % | 1,0 ms (1,7) | 100 % | 9,6 ms (12,1) |
-| Chromium, Radeon 610M | 4 | 1,3 ms (5,3) | 97 % | 1,4 ms (2,6) | 100 % | 13,0 ms (17,4) |
-| Chromium, Radeon 610M | 8 | 1,2 ms (3,5) | 98 % | 1,6 ms (2,8) | 98 % | 24,0 ms (93,1) |
-| WKWebView, Apple M6 | 4 | 1 ms (2) | 100 % | unter 1 ms (1) | 100 % | 1 ms (2) |
-| WKWebView, Apple M6 | 8 | 1 ms (2) | 100 % | 1 ms (2) | 100 % | 3 ms (10) |
+| WebView2, Radeon 610M | 4 | 0,9 ms (4,4) | 98 % | 0,9 ms (2,0) | 100 % | 5,2 ms (7,0) |
+| WebView2, Radeon 610M | 8 | 0,9 ms (4,2) | 98 % | 1,0 ms (1,6) | 100 % | 8,6 ms (10,7) |
+| Chromium, Radeon 610M | 4 | 1,3 ms (6,1) | 97 % | 1,7 ms (3,9) | 100 % | 12,0 ms (21,9) |
+| Chromium, Radeon 610M | 8 | 1,4 ms (2,6) | 98 % | 1,7 ms (3,1) | 98 % | 21,1 ms (28,1) |
+| WKWebView, Apple M6 | 4 | 2 ms (6) | 100 % | 1 ms (2) | 100 % | 4 ms (4) |
+| WKWebView, Apple M6 | 8 | 1 ms (1) | 100 % | unter 1 ms (1) | 100 % | 1 ms (2) |
 
-- Die Uhr von WebKit ist nur auf 1 ms genau.
+- Etappe 2 hat das Malen nicht langsamer gemacht. Gemessen ist mit reinen Pixelebenen, ohne Masken und Effekte.
+- Die Uhr von WebKit ist nur auf 1 ms genau. Die Messung mit vier Ebenen lief dort zuerst, direkt nach dem Start.
 - Beim Malen mischt der Kern nur die aktive Ebene neu. Deshalb kostet eine Ebene mehr dort fast nichts.
 - Ganz am Anfang gibt es einzelne lange Bilder (0,1 bis 0,9 s), während alle vollen Ebenen zum ersten Mal in die Grafikkarte wandern.
 - Das ganze Bild zu verschieben ist in Chromium mit acht vollen Ebenen nicht flüssig. In WebView2 und auf dem Mac ist es das.
@@ -112,8 +113,14 @@ data/<ebene>.png          die Pixel jeder Ebene
 matpixel.json             was OpenRaster nicht kennt: Text, Formen, Masken, Anpassungen, Effekte
 ```
 
-Damit bleibt jedes Bild auch ohne MatPixel lesbar: umbenennen in `.ora`, und Programme mit OpenRaster öffnen es, Text und Effekte dann als Pixel. Ob GIMP und Krita das sauber tun,
-prüft ein Test in Etappe 2.
+Damit bleibt jedes Bild auch ohne MatPixel lesbar: umbenennen in `.ora`, und Programme mit OpenRaster öffnen es, Text und Effekte dann als Pixel.
+
+Geprüft wird das bei jedem Push auf GitHub (`tests/e2e/others.sh`), Stand 26.12.2026:
+
+| Datei | Krita | GIMP 3.0 |
+| --- | --- | --- |
+| OpenRaster, auch umbenanntes `.matpixel` | auf den Pixel gleich | alle Ebenen da; halb Durchsichtiges wird heller, weil GIMP linear mischt |
+| PSD | alle Ebenen da; die Deckkraft von Gruppen beachtet Krita nicht | alle Ebenen da; ohne den Schatten |
 
 - **PSD** über `ag-psd` (MIT): Ebenen, Gruppen und Masken; Text kommt als Pixel.
 - **PDN** (Paint.NET): Es gibt keine offizielle Beschreibung, das Format ist eine .NET-Serialisierung. Ein Import wäre Desktop-Arbeit in C# und kommt nur, wenn du alte Dateien hast.
@@ -192,7 +199,17 @@ Sicherung im Browser (auch nach Absturz und ohne Netz), installierbar als PWA, H
 
 **Fertig, wenn** du ein Bild am PC anlegst, im Browser weiterbearbeitest und beide dasselbe zeigen.
 
-@@STAND2@@
+**Stand 26.12.2026: fertig.** Alles aus Abschnitt 2 ist da. Der Weg vom PC in den Browser und zurück ist mit einem Bild aus Pinsel, Text, Schatten und Kurven geprüft: Beide zeigen auf den Pixel dasselbe.
+
+Dazu gekommen sind:
+
+- Masken, in die man malt, und Auswahlen, die zur Maske einer Anpassung werden,
+- Ebenen aus einer Farbe oder einem Verlauf, sechs Formen, sechzehn mitgelieferte Schriften und die des Computers,
+- Export von `.matpixel`, PSD und OpenRaster auch aus dem Browser, Öffnen von TIFF ohne die Desktop-App,
+- eine kurze Leiste direkt am Motiv mit dem, was gerade passt.
+
+**Nicht geprüft**, weil es hier fehlt: Photoshop selbst (PSD ist mit Krita und GIMP geprüft), ein echter Zeichenstift (sein Druck ist nur nachgestellt), ein echtes NAS und ein Mac mit Intel-Prozessor.
+Die Mac-App ist noch nicht bei Apple beglaubigt; dafür fehlt das Developer-ID-Zertifikat.
 
 ### 3. Verbindungen
 

@@ -32,6 +32,8 @@ async function open(browser, url, options = {}) {
   const problems = [];
   page.on('console', m => { if (m.type() === 'error') { problems.push(`console: ${m.text()}`); } });
   page.on('crash', () => problems.push('the page crashed'));
+  // Playwright only holds back the file dialog while somebody listens, and it begins too late now and then: a browser without a window cancels the dialog then
+  page.on('filechooser', () => { /* the checks wait for it themselves */ });
   page.on('pageerror', e => problems.push(`error: ${e.message}`));
   page.on('response', r => { if (r.status() >= 400) { problems.push(`${r.status()} ${r.url()}`); } });
   if (url) { await page.goto(url, { waitUntil: 'load' }); }
