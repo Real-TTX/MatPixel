@@ -145,6 +145,8 @@ const wait = async (test, what, ms = 15000) => { for (const end = Date.now() + m
     refused = () => send('changed', { file: told(own.id) });
     await page.keyboard.press('Control+s'); await page.locator('dialog[open]').waitFor(); await page.locator('dialog[open] .mat-btn--danger').waitFor(); c.ok(own.bytes === mine || own.bytes.equals(mine), 'the file of somebody else is still there');
     send('changed', { file: told(own.id) }); await page.waitForTimeout(500); c.equal(await page.locator('dialog[open]').count(), 1, 'and one question about it, not two'); await page.keyboard.press('Escape');
+    // whoever leaves it at that is offered the file of somebody else
+    await page.locator('dialog[open] .mat-btn--primary').click(); await page.locator('dialog[open]').waitFor({ state: 'detached' }); await wait(() => page.evaluate(s => matpixel.picture.file.stamp === s, own.stamp), 'and then can take it');
   } catch (e) { c.ok(false, `stopped: ${e.message.split('\n')[0]} (${/host\.js:(\d+)/.exec(e.stack)?.[1]})`); }
   c.equal(problems.filter(p => !/409|401/.test(p)), [], 'no errors of the page');
   await context.close().catch(() => {}); await browser.close().catch(() => {}); listeners.forEach(r => r.end()); server.close(); server.closeAllConnections?.();

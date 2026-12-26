@@ -153,7 +153,14 @@ export async function save(app, { ask = false, picture = app.picture, ...where }
     if (e.message === 'gone') { picture.file = null; }
     MatUi.toast(problemOf(e, file?.name ?? picture.name), { tone: 'danger' });
     return false;
-  } finally { if (held) { asking.delete(held); } }
+  } finally {
+    if (held) {
+      const now = asking.get(held);
+      asking.delete(held);
+      // told of a change meanwhile, and nothing was written: now is the time to offer it
+      if (now !== file.stamp && picture.file === file) { reload(app, { id: held, name: file.name, stamp: now }); }
+    }
+  }
 }
 
 /** The small picture for lists, and for a place with links the one somebody with the link sees. */
