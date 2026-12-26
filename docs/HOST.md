@@ -45,16 +45,22 @@ A **file** is `{ "id": "k3…", "name": "Sommer.matpixel", "folder": "Bilder", "
 
 Besides the files of the computer there may be **places**: the pictures on a MatPixel server, the Drive of an account of MatCloud, the photos of MatPhoto. In the program they are its connections; in the browser the server
 answers the same requests below `/api/apps/v1/` instead of `/host/` and is itself the only place (`docs/SERVER.md`). The page side is `ui/places.js`. A file of a place is a file like every other: the same `id`, `stamp`, reading and
-writing. It carries `"place": { "kind": "server", "name": "pixel.example.com" }`.
+writing. It carries
+`"place": { "id": "p1", "kind": "server", "name": "pixel.example.com", "page": "https://pixel.example.com/Pictures/Edit/…" }`; `page` (or `null`) is an address for a browser: the picture with its versions and its link.
 
 | Request | Answer |
 | --- | --- |
-| `GET places` | `{ "places": [{ "id": "p1", "kind": "server", "name": "pixel.example.com", "state": "ok", "saves": true, "folders": false, "search": true, "views": true }] }`. `kind`: `server`, `cloud` (MatCloud) or `photo` (MatPhoto). `state`: `ok`, `away` or `signin` (connect again). `saves`: a `.matpixel` can be put there. `views`: it takes the larger picture for a link. Answered at once from what is known |
+| `GET places` | `{ "places": [{ "id": "p1", "kind": "server", "name": "pixel.example.com", "state": "ok", "saves": true, "folders": false, "search": true, "links": true }] }`. `kind`: `server`, `cloud` (MatCloud) or `photo` (MatPhoto). `state`: `ok`, `away` or `signin` (connect again). `saves`: a `.matpixel` can be put there. `links`: a picture there can get a link. Answered at once from what is known |
 | `GET places/{place}/items?folder=&q=&offset=&limit=` | `{ "way": [{ "key": "…", "name": "Urlaub" }], "items": [{ "kind": "folder", "key": "…", "name": "…", "count": 12 }, { "kind": "file", "key": "…", "name": "Sommer.matpixel", "changed": "2026-12-26T10:00:00Z", "size": 123, "picture": "a1b2" }], "total": 40 }`: folders first, the newest files first; without `folder` the top; with `q` everything of the place. `limit` at most 200. `picture` changes with the picture and is `null` when there is none |
 | `GET places/{place}/pictures/{key}?v=a1b2` | a small picture, at most 320 px or what the place has. **Goes without the header** `X-MatPixel` (an `<img>` has none) |
 | `POST places/{place}/open` `{ "keys": ["…"] }` | the files, as `open` answers them |
 | `POST places/{place}/save-as` `{ "name": "Sommer", "folder": null }` | a file with the `stamp` `""`: nothing is written yet. A name that is taken gets a number when it is written; nothing is ever written over this way |
-| `PUT files/{id}/view` with a JPEG or PNG of at most 2048 px | the picture somebody sees who has a link (only places with `views`) |
+| `PUT files/{id}/view` with a JPEG or PNG of at most 2048 px | the picture somebody sees who has a link; sent after saving, only to places with `links` |
+| `GET files/{id}/link` | `null` or `{ "url": "https://pixel.example.com/v/…", "download": true, "until": null, "mail": true }`; `mail`: the server can send it |
+| `PUT files/{id}/link` `{ "download": true, "days": 30 }` | the link, made or changed; `days` is `null` for one without an end |
+| `DELETE files/{id}/link` | 204: whoever had it sees nothing any more |
+| `POST files/{id}/link/mail` `{ "to": "lena@example.com", "text": "…" }` | 204; 422 `{ "error": "address" }`, 502 `{ "error": "mail" }` |
+| `POST visit` `{ "url": "…" }` | 204. Only in the program: opens this address in the browser of the system, when it belongs to one of its connections |
 
 Two more codes: `signin` (401, the connection has to be made again) and `full` (507, no space left there).
 
