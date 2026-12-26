@@ -8,6 +8,8 @@ const c = checks();
 
 /** What the "computer" of this host holds. */
 const files = new Map(), asked = [], states = [], clipboard = { png: null };
+/** A place of the program (docs/HOST.md, Places): one folder, and what is saved goes into it; and the settings of the editor. */
+const cloud = { shown: false, kept: [], seen: [] }, settings = { value: null, stamp: '' };
 let listeners = [], next = null, count = 0, stamps = 0;
 const put = (name, bytes) => { const id = `f${++count}`; files.set(id, { id, name, folder: 'Bilder', bytes, stamp: bytes ? `s${++stamps}` : '', preview: null }); return id; };
 const told = id => { const { bytes, preview, ...f } = files.get(id); return { ...f, size: bytes?.length ?? 0 }; };
@@ -21,8 +23,25 @@ const answers = {
   'GET fonts': () => [200, ['Arial', 'Hausschrift']],
   'POST state': body => { states.push(JSON.parse(body)); return [204]; },
   'POST show': body => { asked.push(JSON.parse(body).page); return [204]; },
-  'POST closed': () => { asked.push('closed'); return [204]; }
+  'POST closed': () => { asked.push('closed'); return [204]; },
+  'GET places': () => [200, { places: cloud.shown ? [{ id: 'c1', kind: 'cloud', name: 'MatCloud', state: 'ok', saves: true, folders: true, search: true, links: false }, { id: 'ph', kind: 'photo', name: 'MatPhoto', state: 'signin', saves: false, folders: true, search: true, links: false }] : [] }],
+  'GET settings': () => [200, settings],
+  'PUT settings': body => { settings.value = JSON.parse(body).value; settings.stamp = `v${++stamps}`; return [200, { stamp: settings.stamp }]; }
 };
+function place(method, id, what, query, body) {
+  if (id === 'ph') { return [401, { error: 'signin' }]; }
+  if (what === 'items') {
+    const folder = query.get('folder'), way = folder ? [{ key: 'urlaub', name: 'Urlaub' }] : [], own = cloud.kept.filter(k => k.folder === (folder || null) && files.get(k.id).bytes);
+    const items = [...(folder ? [] : [{ kind: 'folder', key: 'urlaub', name: 'Urlaub', count: 1 }]), ...own.map(k => ({ kind: 'file', key: k.id, name: files.get(k.id).name, changed: '2026-12-26T10:00:00Z', size: 1, picture: null }))];
+    return [200, { way, items, total: items.length }];
+  }
+  const { keys, name, folder } = JSON.parse(body);
+  if (what === 'open') { return [200, { files: keys.map(told) }]; }
+  const made = put(`${name}.matpixel`, null);
+  files.get(made).place = { id: 'c1', kind: 'cloud', name: 'MatCloud', page: null };
+  cloud.kept.push({ id: made, folder });
+  return [200, told(made)];
+}
 function file(method, id, what, body, headers) {
   const f = files.get(id);
   if (!f) { return [404, { error: 'gone' }]; }
@@ -41,7 +60,7 @@ const server = http.createServer((req, res) => {
     if (path === '/host/events') { res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' }); res.write(':\n\n'); listeners.push(res); res.on('close', () => { listeners = listeners.filter(r => r !== res); }); return; }
     if (path.startsWith('/host/')) {
       const [what, id, more] = path.slice(6).split('/');
-      const [status, value, headers = {}] = req.headers['x-matpixel'] !== '1' ? [403, { error: 'denied' }] : what === 'files' ? file(req.method, id, more, body, req.headers) : answers[`${req.method} ${what}`]?.(body) ?? [404, { error: 'failed' }];
+      const [status, value, headers = {}] = req.headers['x-matpixel'] !== '1' ? [403, { error: 'denied' }] : what === 'files' ? file(req.method, id, more, body, req.headers) : what === 'places' && id ? place(req.method, id, more, new URL(req.url, base).searchParams, body) : what === 'edits' ? (cloud.seen.push([id, req.headers['content-type'], body.length]), [200, { name: 'IMG_7 (bearbeitet).jpg', place: 'Sommer', url: null }]) : answers[`${req.method} ${what}`]?.(body) ?? [404, { error: 'failed' }];
       const raw = Buffer.isBuffer(value);
       res.writeHead(status, { ...(value === undefined ? {} : { 'Content-Type': raw ? 'application/octet-stream' : 'application/json' }), ...headers });
       res.end(value === undefined ? undefined : raw ? value : JSON.stringify(value));
@@ -61,6 +80,7 @@ const wait = async (test, what, ms = 15000) => { for (const end = Date.now() + m
 (async () => {
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   const browser = await launch({ gpu }), url = `http://127.0.0.1:${server.address().port}/Editor`, { context, page, problems } = await open(browser, url);
+  page.setDefaultTimeout(12000);
   const ready = () => page.waitForSelector('#mp-editor[data-ready]'), idle = () => page.waitForFunction(() => matpixel.doc && !matpixel.busy && matpixel.engine.doc === matpixel.doc), unsaved = () => page.evaluate(() => matpixel.isUnsaved(matpixel.picture));
   const fill = colour => page.evaluate(async hex => { const { edit, colour: col } = { edit: await import(new URL('/js/pixel/ui/edit.js', location).href), colour: await import(new URL('/js/pixel/core/color.js', location).href) }; matpixel.setColour('fore', col.fromHex(hex)); await edit.fillWith(matpixel); }, colour).then(idle);
   const pixel = () => page.evaluate(() => [...matpixel.engine.pixel(5, 5)]);
@@ -77,7 +97,7 @@ const wait = async (test, what, ms = 15000) => { for (const end = Date.now() + m
     // a PNG is not saved into again: a new file
     await fill('#145ac8'); await page.keyboard.press('Control+s');
     await wait(() => [...files.values()].some(f => f.name === 'Rot.matpixel' && f.bytes), 'saved as .matpixel');
-    const own = [...files.values()].find(f => f.name === 'Rot.matpixel');
+    let own = [...files.values()].find(f => f.name === 'Rot.matpixel');
     c.ok(files.get(next).bytes === png, 'the PNG is as it was');
     c.ok(own.bytes.subarray(0, 2).toString() === 'PK', 'an archive'); await wait(() => own.preview, 'the start page gets a small picture');
     await wait(async () => !await unsaved(), 'nothing is unsaved');
@@ -86,7 +106,7 @@ const wait = async (test, what, ms = 15000) => { for (const end = Date.now() + m
     await wait(() => states.at(-1)?.files[0]?.id === own.id && states.at(-1).files[0].stamp === own.stamp, 'the app knows which file to watch');
 
     // somebody else changes it
-    const mine = own.bytes; own.stamp = `s${++stamps}`; send('changed', { file: told(own.id) });
+    let mine = own.bytes; own.stamp = `s${++stamps}`; send('changed', { file: told(own.id) });
     await page.locator('dialog[open]').waitFor(); await page.locator('dialog[open] .mat-btn--primary').click(); await page.locator('dialog[open]').waitFor({ state: 'detached' });
     await wait(() => page.evaluate(s => matpixel.picture.file.stamp === s, own.stamp), 'taken in again'); await idle(); c.equal(await pixel(), [10, 140, 60, 255], 'with its colours');
 
@@ -95,6 +115,25 @@ const wait = async (test, what, ms = 15000) => { for (const end = Date.now() + m
     send('open', { files: [told(own.id)] }); await page.waitForFunction(id => matpixel.picture.file?.id === id, own.id); c.equal(await page.evaluate(() => matpixel.pictures.length), 2, 'what is open is only shown');
     for (const page_ of ['settings', 'about', 'home']) { await page.evaluate(p => matpixel.host.show(p), page_); }
     c.equal(asked, ['settings', 'about', 'home'], 'the pages of the app');
+
+    // the places of the program: a connection was made while the editor is open
+    cloud.shown = true; send('places'); await page.waitForFunction(() => matpixel.places.list.length === 2);
+    await page.keyboard.press('Control+Shift+s'); await page.locator('.mp-dialog--save').waitFor(); c.equal(await page.locator('.mp-dialog--save .mp-place').allInnerTexts(), ['MatCloud', 'Dieses Gerät'], 'only places one can save to');
+    await page.locator('.mp-dialog--save .mp-file', { hasText: 'Urlaub' }).click(); await page.waitForFunction(() => document.querySelector('.mp-dialog--save .mp-shelf__way')?.textContent.includes('Urlaub'));
+    await page.locator('.mp-dialog--save .mp-form input').first().fill('Am Meer'); await page.locator('.mp-dialog--save .mat-btn--primary').click(); await page.locator('dialog[open]').waitFor({ state: 'detached' });
+    await wait(() => cloud.kept.some(k => k.folder === 'urlaub' && files.get(k.id).bytes), 'saved into the folder of the cloud');
+    await page.waitForFunction(() => matpixel.picture.name === 'Am Meer' && matpixel.picture.file.place?.name === 'MatCloud' && !matpixel.busy); c.ok(true, 'the picture has its new name and knows its place');
+    send('browse', { place: 'c1' }); await page.locator('.mp-dialog--browse .mp-file--folder').click(); await page.locator('.mp-dialog--browse .mp-file:not(.mp-file--folder)').waitFor(); c.equal(await page.locator('.mp-dialog--browse .mp-file').allInnerTexts().then(all => all.map(t => t.split('\n')[0])), ['Am Meer'], 'the folder shows it');
+    await page.locator('.mp-place', { hasText: 'MatPhoto' }).click(); await page.locator('.mp-shelf__note button').click(); await wait(() => asked.at(-1) === 'settings', 'a connection that ended leads to the settings'); await page.keyboard.press('Escape'); await page.locator('dialog[open]').waitFor({ state: 'detached' });
+    // a photo of MatPhoto: Ctrl+S gives the finished copy back
+    const photo = put('IMG_7.CR3', png); Object.assign(files.get(photo), { edit: { id: 'e7', app: 'MatPhoto', title: 'IMG_7 (bearbeitet)', place: 'Sommer', saves: ['jpg', 'png'], url: null } });
+    send('open', { files: [told(photo)] }); await page.waitForFunction(() => matpixel.picture.edit?.id === 'e7'); await idle(); await fill('#145ac8'); await page.keyboard.press('Control+s'); await wait(() => cloud.seen.length === 1, 'given back');
+    c.equal(cloud.seen[0].slice(0, 2), ['e7', 'image/jpeg'], 'as a JPG'); await wait(async () => !await unsaved(), 'and it is not unsaved any more'); await page.evaluate(() => matpixel.close());
+    // the settings: of here to the other computers, of another one to here
+    await page.evaluate(() => { matpixel.setTool('brush'); matpixel.setSetting('size', 77); }); await wait(() => settings.value?.tools.brush.size === 77, 'the brush goes to the other computers');
+    await page.waitForFunction(() => !JSON.parse(localStorage.getItem('mp-sync')).dirty);
+    send('settings', { value: { ...settings.value, tools: { brush: { size: 12, hardness: 'x' } } }, stamp: 'other' }); await page.waitForFunction(() => matpixel.tools.brush.size === 12); c.ok(await page.evaluate(() => typeof matpixel.tools.brush.hardness === 'number'), 'and nonsense does not count');
+    await page.evaluate(id => matpixel.select(matpixel.pictures.find(p => p.file?.id === id)), cloud.kept[0].id); own = files.get(cloud.kept[0].id); mine = own.bytes;
 
     // closing, also with a question on the screen, and everything is there again
     await fill('#e67800'); own.stamp = `s${++stamps}`; send('changed', { file: told(own.id) }); await page.locator('dialog[open]').waitFor();
@@ -105,7 +144,7 @@ const wait = async (test, what, ms = 15000) => { for (const end = Date.now() + m
     // a file changed meanwhile is not simply replaced
     await page.keyboard.press('Control+s'); await page.locator('dialog[open]').waitFor(); c.ok(own.bytes === mine || own.bytes.equals(mine), 'the file of somebody else is still there'); await page.keyboard.press('Escape');
   } catch (e) { c.ok(false, `stopped: ${e.message.split('\n')[0]} (${/host\.js:(\d+)/.exec(e.stack)?.[1]})`); }
-  c.equal(problems.filter(p => !p.includes('409')), [], 'no errors of the page');
+  c.equal(problems.filter(p => !/409|401/.test(p)), [], 'no errors of the page');
   await context.close().catch(() => {}); await browser.close().catch(() => {}); listeners.forEach(r => r.end()); server.close(); server.closeAllConnections?.();
   c.done('host');
 })();

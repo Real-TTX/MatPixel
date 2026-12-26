@@ -2,7 +2,7 @@
    picture) and listen to what changed:
    pictures  the list, which one is shown, a name     document  the picture shown: its pixels, layers, history, active layer, selection     view  zoom and place
    tool      the tool or its settings                 colour    the two colours             session   something is open that waits for "Apply" (below)
-   saving, busy, panels, layout, shown */
+   saving, busy, panels, layout, shown     places  where pictures can go to and come from     settings  something that is the same on every computer (sync.js) */
 import { Engine } from '../core/engine.js';
 import { History } from '../core/history.js';
 import * as d from '../core/document.js';
@@ -12,8 +12,9 @@ import { toNumber } from '../core/color.js';
 import { ALIGNS, FORMS } from '../core/draw.js';
 import { t } from './texts.js';
 import { later } from './dom.js';
+import { cleanEdit } from './places.js';
 
-const KEEP = 'mp-tools', LAYOUT = 'mp-layout';
+const KEEP = 'mp-tools', LAYOUT = 'mp-layout', EXPORT = 'mp-export';
 export const newId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
@@ -43,7 +44,7 @@ function fitting(kind, value) {
   return typeof value === typeof kind ? value : undefined;
 }
 /** What a problem with a file is called; anything unknown means that it cannot be read. */
-const REASONS = ['unreadable', 'side', 'pixels', 'newer', 'gone', 'away', 'denied'];
+const REASONS = ['unreadable', 'side', 'pixels', 'newer', 'gone', 'away', 'denied', 'signin'];
 export const reasonOf = e => (REASONS.includes(e.message) ? e.message : 'unreadable');
 
 export class App {
@@ -62,6 +63,7 @@ export class App {
     this.tools = Object.fromEntries(TOOLS.map(name => [name, Object.fromEntries(Object.entries(SETTINGS[name]).map(([key, s]) => [key, startOf(s)]))]));
     this.fore = { r: 20, g: 20, b: 22 };
     this.back = { r: 255, g: 255, b: 255 };
+    this.lastExport = { type: 'png', quality: 90 };
     /** Something that is open until somebody says "Apply" or goes on with something else: moved pixels, a gradient, a text being written, a filter, the frame of the crop.
         { apply(), cancel(), leave() — what happens when somebody just goes on (default: apply), passive — undo goes past it, draft — the layer it shows } */
     this.session = null;
@@ -72,6 +74,7 @@ export class App {
     this.remember = later(400, () => {
       const { tool, tools, fore, back } = this;
       try { localStorage.setItem(KEEP, JSON.stringify({ tool, tools, fore, back })); } catch { /* private window: it starts with the defaults next time */ }
+      this.emit('settings');
     });
   }
 
@@ -83,16 +86,42 @@ export class App {
       this.floating = localStorage.getItem(LAYOUT) === 'floating';
       const kept = JSON.parse(localStorage.getItem(KEEP) || '{}');
       if (TOOLS.includes(kept.tool)) { this.tool = kept.tool; }
-      for (const name of TOOLS) {
-        for (const [key, kind] of Object.entries(SETTINGS[name])) {
-          // before there were more tools the brush and the eraser stood on the top level
-          const value = fitting(kind, (kept.tools || kept)[name]?.[key]);
-          if (value !== undefined) { this.tools[name][key] = value; }
-        }
-      }
-      this.tools.select.op = 'replace';
-      for (const name of ['fore', 'back']) { if (['r', 'g', 'b'].every(c => Number.isFinite(kept[name]?.[c]))) { this[name] = kept[name]; } }
+      this.fill(kept);
+      this.fill({ export: JSON.parse(localStorage.getItem(EXPORT) || '{}') });
     } catch { /* the defaults */ }
+  }
+
+  /** Settings from outside, each one only when it makes sense. */
+  fill(kept) {
+    for (const name of TOOLS) {
+      for (const [key, kind] of Object.entries(SETTINGS[name])) {
+        // before there were more tools the brush and the eraser stood on the top level
+        const value = fitting(kind, (kept.tools || kept)[name]?.[key]);
+        if (value !== undefined) { this.tools[name][key] = value; }
+      }
+    }
+    this.tools.select.op = 'replace';
+    for (const name of ['fore', 'back']) { if (['r', 'g', 'b'].every(c => Number.isFinite(kept[name]?.[c]))) { this[name] = Object.fromEntries(['r', 'g', 'b'].map(c => [c, clamp(Math.round(kept[name][c]), 0, 255)])); } }
+    const { type, quality } = kept.export || {};
+    if (['png', 'jpg', 'webp', 'psd', 'ora'].includes(type)) { this.lastExport = { type, quality: Number.isFinite(quality) ? clamp(quality, 40, 100) : 90 }; }
+  }
+
+  /** What is the same on every computer (sync.js); the tool in the hand is not part of it. */
+  told() { const { tools, fore, back, floating, lastExport } = this; return { tools, fore, back, layout: floating ? 'floating' : 'docked', export: lastExport }; }
+
+  /** The settings of another computer. */
+  take(value) {
+    this.fill({ tools: {}, ...value });
+    this.setFloating(value.layout === 'floating');
+    this.setExport(this.lastExport);
+    this.remember();
+    this.emit('tool'); this.emit('colour', 'fore'); this.emit('colour', 'back');
+  }
+
+  setExport(kept) {
+    this.lastExport = kept;
+    try { localStorage.setItem(EXPORT, JSON.stringify(kept)); } catch { /* private window */ }
+    this.emit('settings');
   }
 
   get doc() { return this.picture ? this.picture.history.doc : null; }
@@ -129,9 +158,9 @@ export class App {
 
   // ---- pictures ------------------------------------------------------------------------------------------------------------
 
-  /** Takes a document in and shows it. kept: what drafts.js knows of it from before. saved and exported: the revision a file has. */
+  /** Takes a document in and shows it. kept: what drafts.js knows of it from before. saved and exported: the revision a file has. edit: the app that wants a finished copy back (places.js). */
   async add(doc, name, step, kept = {}) {
-    const picture = { id: newId(), name, view: null, history: new History(doc, step), exported: 0, saved: 0, file: null, ...kept };
+    const picture = { id: newId(), name, view: null, history: new History(doc, step), exported: 0, saved: 0, file: null, edit: null, ...kept };
     this.pictures.push(picture);
     await this.select(picture);
     return picture;
@@ -202,7 +231,7 @@ export class App {
             this.commit(d.addLayer(this.doc, d.makeLayer({ name: name || this.nextName(), tiles })), { text: t('Js.Step.Image'), icon: 'image-plus' });
           } else {
             const { doc, own, lost } = await this.reading(file, f => openFile(f, t('Js.Layer.Background')));
-            await this.add(doc, name || t('Js.Picture.Untitled'), { text: t('Js.Step.Open'), icon: 'folder-open' }, { file: own ? file.source || null : null });
+            await this.add(doc, name || t('Js.Picture.Untitled'), { text: t('Js.Step.Open'), icon: 'folder-open' }, { file: own ? file.source || null : null, edit: cleanEdit(file.edit, file.name) });
             this.changed();
             if (lost) { window.MatUi.toast(t('Js.Open.Lost'), { tone: 'info' }); }
           }
@@ -304,7 +333,7 @@ export class App {
   setFloating(floating) {
     this.floating = floating;
     try { localStorage.setItem(LAYOUT, floating ? 'floating' : 'docked'); } catch { /* private window */ }
-    this.emit('layout');
+    this.emit('layout'); this.emit('settings');
   }
 
   setPanels(shown) { this.panels = shown; this.emit('panels'); }

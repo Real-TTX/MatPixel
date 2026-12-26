@@ -13,7 +13,10 @@ import { isTyping, startKeys } from './ui/keys.js';
 import { optionsBar } from './ui/options.js';
 import { Overlay } from './ui/overlay.js';
 import { startPointer } from './ui/pointer.js';
-import { fromHandle, paste, reload, startClipboard, tell } from './ui/save.js';
+import { Places } from './ui/places.js';
+import { fromHandle, openAddress, paste, pick, reload, startClipboard, tell } from './ui/save.js';
+import { Service } from './ui/service.js';
+import { Sync } from './ui/sync.js';
 import { makeTools } from './ui/tools/index.js';
 import { startTheme } from './ui/theme.js';
 import { el, icon } from './ui/dom.js';
@@ -41,7 +44,10 @@ function start() {
   const app = new App(canvas, config);
   window.matpixel = app;     // for the checks (tests/e2e) and the desktop app
   app.waiting = true;
-  app.host = config.host ? new Host(app, config.host) : null;
+  // the app around the editor or the server; without an account a browser only asks it for the photo of another app
+  app.service = new Service(config.host ? '/host/' : '/api/apps/v1/');
+  app.host = config.host ? new Host(app, app.service, config.host) : null;
+  app.places = config.host || config.user ? new Places(app, app.service, config.host ? 'host' : 'web') : null;
   startClipboard(app);
 
   const wide = matchMedia('(min-width: 1100px)'), phone = matchMedia('(max-width: 759px)');
@@ -173,13 +179,21 @@ function start() {
 
   const drafts = new Drafts(app);
   app.drafts = drafts;
+  const sync = app.places ? new Sync(app, app.service) : null;
+  /** /Editor#picture=… and #edit=…: what is open afterwards is in the storage of the browser, the address goes. */
+  const address = async () => {
+    const { picture, edit } = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+    if (!picture && !edit) { return; }
+    history.replaceState(null, '', location.pathname);
+    if (/^[\w-]{16,64}$/.test(picture || edit)) { if (edit || app.places) { await openAddress(app, { picture, edit }); } else { location.href = '/Account/Login?returnUrl=' + encodeURIComponent(`/Editor#picture=${picture}`); } }
+  };
   app.ready = drafts.start().catch(e => console.warn('drafts', e)).then(() => {
     app.waiting = false;
     app.emit('pictures');
     window.launchQueue?.setConsumer(async ({ files }) => { if (files?.length) { tell(await app.open(await Promise.all(files.map(fromHandle)))); } });
     app.host?.listen({
       async open({ files }) {
-        const there = f => app.pictures.find(p => p.file?.kind === 'host' && p.file.id === f.id), open = files.filter(there), more = files.filter(f => !there(f));
+        const there = f => app.pictures.find(p => (p.file?.kind === 'host' && p.file.id === f.id) || (f.edit && p.edit?.id === f.edit.id)), open = files.filter(there), more = files.filter(f => !there(f));
         if (more.length) { try { tell(await app.open(await app.host.load(more))); } catch (e) { tell([{ name: more[0].name, reason: e.message }]); } }
         if (open.length) { await app.select(there(open.at(-1))); }
       },
@@ -187,9 +201,14 @@ function start() {
       async paste() { const blob = await app.host.clipboard(); if (blob) { tell(await app.open([new File([blob], '', { type: 'image/png' })])); } },
       changed: ({ file }) => reload(app, file),
       theme: ({ theme }) => window.MatUi.theme.set(theme),
+      places: () => app.places.refresh(),
+      async browse({ place }) { await app.places.refresh(); if (!document.querySelector('dialog[open]')) { await pick(app, false, place); } },
+      settings: ({ value, stamp }) => sync.take(value, stamp),
       async close() { app.settle(); await drafts.finish(); await app.host.closed(); }
     });
     app.host?.state();
+    app.places?.refresh(); sync?.start();
+    if (!app.host) { window.addEventListener('hashchange', address); address(); }
     if (new URLSearchParams(location.search).has('new')) { history.replaceState(null, '', location.pathname); newPicture(app); }
     root.dataset.ready = 'true';
   });

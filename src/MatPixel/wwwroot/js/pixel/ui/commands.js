@@ -9,6 +9,7 @@ import * as save from './save.js';
 import { SETTINGS } from './app.js';
 import { move, multiply } from '../core/matrix.js';
 import { moveNow, Transform } from './tools/move.js';
+import { share } from './share.js';
 import { openAdjust, openEffects, openFill, openFilter } from './card.js';
 
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -58,6 +59,8 @@ export const COMMANDS = {
   save: { text: 'Js.Cmd.Save', icon: 'save', keys: ['ctrl+s'], can: picture, run: app => save.save(app) },
   saveAs: { text: 'Js.Cmd.SaveAs', icon: 'save-as', keys: ['ctrl+shift+s'], can: picture, run: app => save.save(app, { ask: true }) },
   export: { text: 'Js.Cmd.Export', icon: 'image-down', keys: ['ctrl+e'], can: picture, run: dialogs.exportPicture },
+  give: { text: 'Js.Cmd.GiveBack', icon: 'check', keys: [], can: app => !!app.picture?.edit, run: app => save.give(app) },
+  share: { text: 'Js.Cmd.Share', icon: 'link', keys: [], can: app => picture(app) && !!app.places?.canLink, run: share },
   rename: { text: 'Js.Cmd.Rename', icon: 'edit', keys: ['f2'], can: picture, open: true, run: dialogs.renamePicture },
   close: { text: 'Js.Cmd.Close', icon: 'x', keys: ['ctrl+w'], can: picture, run: app => dialogs.closePicture(app, app.picture) },
   // edit

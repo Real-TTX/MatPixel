@@ -106,7 +106,7 @@
                         <mp-field name="Download" kind="switch" label="@L["Share.Download"]" value="@Model.Download.ToString()" />
                         <mp-field name="Days" kind="select" label="@L["Share.Until"]" value="@Model.Days" options="Model.DayChoices" />
                         <div class="mat-btn-row mat-btn-row--plain">
-                            <button type="submit" class="mat-btn @(Model.Link is null ? "mat-btn--primary" : "mat-btn--secondary")">@Ui.Icon(Model.Link is null ? "link" : "save")<span>@L[Model.Link is null ? "Share.Create" : "Common.Save"]</span></button>
+                            <button type="submit" class="mat-btn mat-btn--secondary">@Ui.Icon(Model.Link is null ? "link" : "save")<span>@L[Model.Link is null ? "Share.Create" : "Common.Save"]</span></button>
                             @if (Model.Link is not null)
                             {
                                 <span class="mat-btn-row__spacer"></span>

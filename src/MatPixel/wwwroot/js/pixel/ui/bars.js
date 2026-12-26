@@ -26,8 +26,12 @@ function mainMenu(app) {
   const { user, version } = app.config, { host } = app, theme = window.MatUi.theme.get(), can = id => COMMANDS[id].can(app);
   const about = host ? { text: t('Js.Menu.About'), small: version, icon: 'info', run: () => host.show('about') }
     : user ? { text: t('Js.Menu.About'), small: version, icon: 'info', href: '/About' } : { text: t('Js.Menu.Home'), small: version, icon: 'info', href: '/' };
+  const { picture } = app, { edit } = picture || {}, { page } = picture?.file?.place || {};
   return [
-    ...commands('new', 'open', 'save', 'saveAs', 'export', 'close'),
+    ...commands('new', 'open', 'save', 'saveAs'),
+    edit && { command: 'give', text: t('Js.Cmd.Give', edit.app) }, edit?.url && { text: t('Js.Menu.Back', edit.app), icon: 'external', run: () => app.places ? app.places.visit(edit.url) : window.open(edit.url, '_blank', 'noopener') },
+    { command: 'export' }, can('share') && { command: 'share' }, page && { text: t('Js.Menu.Versions'), icon: 'history', run: () => app.places.visit(page) },
+    ...commands('close'),
     app.doc && '-',
     ...(app.doc ? [
       { text: t('Js.Menu.Edit'), icon: 'edit', items: commands('undo', 'redo', '-', 'cut', 'copy', 'copyMerged', 'paste', 'clear', 'fillFore', '-', 'rename') },
@@ -40,6 +44,7 @@ function mainMenu(app) {
     // on a phone there is no bar with the pictures
     app.pictures.length > 1 && { text: t('Js.Panel.Pictures'), icon: 'image', items: app.pictures.map(p => ({ text: p.name, icon: 'image', checked: p === app.picture, run: () => app.select(p) })) },
     '-',
+    user && { text: t('Js.Menu.Pictures'), icon: 'folder', href: '/Pictures' },
     { text: t('Js.Menu.View'), icon: 'eye', items: [
       ...(can('fit') ? commands('fit', 'actual', 'zoomIn', 'zoomOut', 'panels') : []), !phone() && { text: t('Js.Menu.Floating'), icon: 'layers', toggle: true, checked: app.floating, run: () => app.setFloating(!app.floating) },
       // the app around the editor decides about light and dark
@@ -128,14 +133,20 @@ const initials = name => name.trim().split(/\s+/).filter((w, i, all) => i === 0 
 
 /** Saving and export, and on narrow windows the buttons that open the panels on the right. */
 export function outBar(app, sheets) {
-  const button = el('button.mat-btn.mat-btn--primary.mp-export', { title: hint('export'), onclick: () => run(app, 'export') }, icon('image-down'), el('span', {}, t('Js.Export.Ok')));
-  const show = () => { button.disabled = !app.doc; };
+  // a photo of another app: the first thing to do is giving it back
+  const button = el('button.mat-btn.mat-btn--primary.mp-export', { onclick: () => run(app, app.picture?.edit ? 'give' : 'export') }), show = () => {
+    const { edit } = app.picture || {}, words = edit ? t('Js.Cmd.Give', edit.app) : t('Js.Export.Ok');
+    button.replaceChildren(icon(edit ? 'check' : 'image-down'), el('span', {}, words));
+    button.title = edit ? [words, edit.place].filter(Boolean).join(': ') : hint('export');
+    button.classList.toggle('is-give', !!edit);
+    button.disabled = !app.doc;
+  };
   app.on('pictures', show);
   show();
   const panel = (name, text, mark) => el('button.mp-btn.mp-only-narrow', { title: text, 'aria-label': text, 'aria-expanded': 'false', 'data-sheet': name, onclick: () => sheets.toggle(name) }, icon(mark));
   const { user } = app.config;
   const person = user && el('button.mp-avatar', { title: user.name, 'aria-label': t('Js.Menu.Account'), 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: () => openMenu(app, person, [
-    { text: user.name, small: user.email, icon: 'user', href: '/Account' }, '-', { text: t('Js.Menu.SignOut'), icon: 'logout', run: logout }], { end: true }) }, initials(user.name));
+    { text: user.name, small: user.email, icon: 'user', href: '/Account' }, { text: t('Js.Menu.Pictures'), icon: 'folder', href: '/Pictures' }, '-', { text: t('Js.Menu.SignOut'), icon: 'logout', run: logout }], { end: true }) }, initials(user.name));
   return el('div.mp-bar.mp-bar--out', {}, panel('colour', t('Js.Panel.Colour'), 'palette'), panel('layers', t('Js.Panel.Layers'), 'layers'), commandButton(app, 'save'), button, person);
 }
 

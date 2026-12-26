@@ -1,5 +1,5 @@
 /* The open pictures live in the browser (IndexedDB): a reload, a crash or a closed window loses nothing. Kept is what is shown, not the history.
-   pictures  { id, name, width, height, active, onMask, layers: [what describe() of core/layers.js tells, tiles, maskTiles, under], selection, file, saved, exported, view, small, order };
+   pictures  { id, name, width, height, active, onMask, layers: [what describe() of core/layers.js tells, tiles, maskTiles, under], selection, file, edit, saved, exported, view, small, order };
              tiles are lists of [key, colour | null, name of the tile | null]
    tiles     "<picture>/<number>" → the packed bytes of a snapshot. A snapshot never changes, so each one is written once.
    Two windows of the editor do not get into each other's way: a picture belongs to one of them (claims.js), another one leaves it alone. */
@@ -13,6 +13,7 @@ import { tileRect } from '../core/tiles.js';
 import { newId } from './app.js';
 import { Claims } from './claims.js';
 import { later } from './dom.js';
+import { cleanEdit } from './places.js';
 import { t } from './texts.js';
 
 const done = request => new Promise((resolve, reject) => { request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
@@ -96,7 +97,7 @@ export class Drafts {
     const active = layers.some(l => l.id === record.active) ? record.active : layers.at(-1).id, doc = { width, height, layers, active, onMask: !!record.onMask && !!layers.find(l => l.id === active).mask, selection: null };
     if (record.selection) { const tiles = tilesFrom(record.selection, 1); await Promise.all([...tiles.values()].map(s => s.hold())); doc.selection = selectionOf(tiles, width, height); }
     const picture = {
-      id: record.id, name: record.name, view: record.view, file: record.file || null, saved: record.saved ? 0 : -1, exported: record.exported ? 0 : -1, small: record.small, history: new History(doc, { text: t('Js.Step.Kept'), icon: 'history' })
+      id: record.id, name: record.name, view: record.view, file: record.file || null, edit: cleanEdit(record.edit), saved: record.saved ? 0 : -1, exported: record.exported ? 0 : -1, small: record.small, history: new History(doc, { text: t('Js.Step.Kept'), icon: 'history' })
     };
     this.kept.set(picture, this.entry(picture, release, names));
     return picture;
@@ -150,7 +151,7 @@ export class Drafts {
       const tx = db.transaction(['pictures', 'tiles'], 'readwrite');
       tx.objectStore('pictures').put({
         id: picture.id, name: picture.name, width: doc.width, height: doc.height, active: doc.active, order: app.pictures.indexOf(picture), shown: Date.now(),
-        view: picture.fitted ? null : app.picture === picture ? app.engine.view : picture.view, exported: picture.exported === revision, saved: picture.saved === revision, file: picture.file, small: picture.small,
+        view: picture.fitted ? null : app.picture === picture ? app.engine.view : picture.view, exported: picture.exported === revision, saved: picture.saved === revision, file: picture.file, edit: picture.edit, small: picture.small,
         onMask: doc.onMask, selection: doc.selection && listOf(doc.selection.tiles),
         layers: doc.layers.map(l => ({ ...describe(l), tiles: listOf(l.tiles), under: listOf(l.under), maskTiles: l.mask && listOf(l.mask.tiles) }))
       });

@@ -64,9 +64,10 @@ export async function openFile(file, name) {
 
 // ---- saving ----------------------------------------------------------------------------------------------------------------------------
 
-/** The finished picture as a file. type: 'image/png', 'image/jpeg' (on white) or 'image/webp', the last two with a quality from 0 to 1. Throws 'type' when the browser cannot write it. */
-export async function savePicture(engine, doc, { type, quality }) {
-  const file = await encoder.run({ do: 'start', width: doc.width, height: doc.height, type, quality });
+/** The finished picture as a file. type: 'image/png', 'image/jpeg' (on white) or 'image/webp', the last two with a quality from 0 to 1. Throws 'type' when the browser cannot write it, and
+    'clear' when something is transparent although it has to be solid. */
+export async function savePicture(engine, doc, { type, quality, solid = false }) {
+  const file = await encoder.run({ do: 'start', width: doc.width, height: doc.height, type, quality, solid });
   try {
     await engine.tiles(doc, (rect, bytes) => encoder.run({ do: 'tile', file, rect, bytes }, { transfer: [bytes.buffer] }));
   } catch (e) {
@@ -165,6 +166,16 @@ export async function smallPng({ width, height, bytes }) {
   const box = { x: 0, y: 0, w: width, h: height }, image = await archiver.run({ do: 'image', box, channels: 4, rest: 0 });
   await archiver.run({ do: 'tile', image, rect: box, pixels: bytes });
   return archiver.run({ do: 'close', image });
+}
+
+/** The same as a JPG, or as a PNG when something is transparent. */
+export async function viewPicture({ width, height, bytes }) {
+  const rect = { x: 0, y: 0, w: width, h: height }, write = async (type, tile) => {
+    const file = await encoder.run({ do: 'start', width, height, type, quality: 0.86, solid: true });
+    await encoder.run({ do: 'tile', file, rect, bytes: tile });
+    return encoder.run({ do: 'end', file });
+  };
+  try { return await write('image/jpeg', bytes); } catch (e) { if (e.message !== 'clear') { throw e; } return write('image/png', bytes); }
 }
 
 /** Tiles of the size of a document as a PNG of a part of it. */

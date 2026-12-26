@@ -1,56 +1,12 @@
 /* The dialogs: a new picture, a name, the sizes, a soft edge, export, the list of shortcuts. They are dialogs of the toolkit (window.MatUi). */
-import { el, icon } from './dom.js';
+import { el } from './dom.js';
+import { choice, dialog, field } from './dialog.js';
 import { t, number } from './texts.js';
 import { sizeProblem } from '../core/tiles.js';
 import { featherSelection, resize, setCanvas, setLayer } from './edit.js';
 import { exportAs, exportTypes, save } from './save.js';
 
 const { MatUi } = window;
-let count = 0;
-
-/** A dialog with a form. submit() may give a text that names a problem, or true; then it stays open. other: { text, run } a second way out. */
-function dialog({ title: text, mark, body, ok, submit, other = null, wide = false }) {
-  const id = `mp-dialog-${++count}`, title = text.replace(/\s*…$/, '');   // the dots of a menu say that this dialog comes
-  const error = el('p.mp-dialog__error', { role: 'alert', hidden: true });
-  const button = ok && el('button.mat-btn.mat-btn--primary', { type: 'submit' }, ok);
-  const node = el(`dialog.mat-dialog${wide ? '' : '.mat-dialog--sm'}`, { id, 'aria-labelledby': `${id}-title` },
-    el('form.mat-dialog__form', {
-      method: 'dialog', novalidate: true,
-      onsubmit: async e => {
-        e.preventDefault();
-        if (!submit || button.classList.contains('is-loading')) { return; }
-        button.classList.add('is-loading');
-        try {
-          const problem = await submit();
-          error.hidden = typeof problem !== 'string' || !problem;
-          error.textContent = error.hidden ? '' : problem;
-          if (!problem) { MatUi.dialog.close(node, 'ok'); }
-        } finally { button.classList.remove('is-loading'); }
-      }
-    },
-    el('div.mat-dialog__head', {}, icon(mark), el('h2.mat-dialog__title', { id: `${id}-title` }, title),
-      el('button.mat-btn.mat-btn--ghost.mat-btn--icon.mat-dialog__close', { 'data-dialog-close': true, 'aria-label': t('Js.Dialog.Close') }, icon('x'))),
-    el('div.mat-dialog__body', {}, body, error),
-    ok && el('div.mat-dialog__foot', {}, el('div.mat-btn-row.mat-btn-row--plain', {}, button, el('button.mat-btn.mat-btn--secondary', { 'data-dialog-close': true }, t('Js.Dialog.Cancel')),
-      other && [el('span.mat-btn-row__spacer'), el('button.mat-btn.mat-btn--danger', { onclick: () => { MatUi.dialog.close(node, 'other'); other.run(); } }, other.text)]))));
-  node.addEventListener('close', () => setTimeout(() => node.remove()));
-  document.body.append(node);
-  MatUi.dialog.open(node);
-  return node;
-}
-
-function field(label, input, unit) {
-  input.id ||= `mp-field-${++count}`;
-  input.classList.add('mat-input');
-  return el('div.mat-field', {}, el('label.mat-label', { htmlFor: input.id }, label), unit ? el('div.mat-input-group', {}, input, el('span.mat-input-addon', {}, unit)) : input);
-}
-
-/** Several choices, one of them chosen: [{ value, text }]. */
-function choice(label, name, options, value, change) {
-  return el('fieldset.mp-choice', {}, el('legend.mat-label', {}, label), el('div.mp-choice__row', {}, options.map(o =>
-    el('label.mp-choice__item', {}, el('input', { type: 'radio', name, value: o.value, checked: o.value === value, onchange: () => change(o.value) }), o.swatch && el(`span.mp-choice__swatch.mp-choice__swatch--${o.swatch}`), el('span', {}, o.text)))));
-}
-
 const PRESETS = [
   { text: 'Js.Size.Screen', width: 1920, height: 1080 }, { text: 'Js.Size.Square', width: 1080, height: 1080 }, { text: 'Js.Size.Story', width: 1080, height: 1920 },
   { text: 'Js.Size.A4', width: 2480, height: 3508 }, { text: 'Js.Size.Photo', width: 6000, height: 4000 }
@@ -100,7 +56,7 @@ export async function closePicture(app, picture) {
   if (!app.isUnsaved(picture)) { app.close(picture); return; }
   await app.select(picture);
   dialog({
-    title: t('Js.Cmd.Close'), mark: 'x', ok: t('Js.Cmd.Save'), body: el('p', {}, t('Js.Close.Text', picture.name)), other: { text: t('Js.Close.Ok'), run: () => app.close(picture) },
+    title: t('Js.Cmd.Close'), mark: 'x', ok: picture.edit && !picture.file ? t('Js.Cmd.Give', picture.edit.app) : t('Js.Cmd.Save'), body: el('p', {}, t('Js.Close.Text', picture.name)), other: { text: t('Js.Close.Ok'), run: () => app.close(picture) },
     submit: async () => { if (!await save(app, { picture })) { return true; } app.close(picture); return ''; }
   });
 }
@@ -158,11 +114,10 @@ export function feather(app) {
 const FORMATS = { png: 'PNG', jpg: 'JPG', webp: 'WebP', psd: 'PSD', ora: 'OpenRaster' };
 export async function exportPicture(app) {
   const { doc, picture } = app, types = await exportTypes(app);
-  let kept = {};
-  try { kept = JSON.parse(localStorage.getItem('mp-export') || '{}'); } catch { /* the defaults */ }
+  const kept = app.lastExport;
   let type = types.includes(kept.type) ? kept.type : 'png';
   const name = el('input', { value: picture.name, maxLength: 120, autocomplete: 'off' });
-  const quality = el('input.mat-range', { type: 'range', min: 40, max: 100, value: Number.isFinite(kept.quality) ? kept.quality : 90, 'aria-label': t('Js.Export.Quality'), oninput: () => show() });
+  const quality = el('input.mat-range', { type: 'range', min: 40, max: 100, value: kept.quality, 'aria-label': t('Js.Export.Quality'), oninput: () => show() });
   const value = el('output'), about = el('p.mp-muted');
   const row = el('div.mp-form__range', {}, el('div', {}, el('span.mat-label', {}, t('Js.Export.Quality')), value), quality);
   function show() {
@@ -175,7 +130,7 @@ export async function exportPicture(app) {
     body: el('div.mp-form', {}, choice(t('Js.Export.Format'), 'mp-format', types.map(v => ({ value: v, text: FORMATS[v] })), type, v => { type = v; show(); }), row, field(t('Js.Export.Name'), name), about),
     submit: async () => {
       const problem = await exportAs(app, { type, quality: quality.value / 100, name: name.value.trim() || picture.name });
-      if (problem === '') { try { localStorage.setItem('mp-export', JSON.stringify({ type, quality: Number(quality.value) })); } catch { /* private window */ } }
+      if (problem === '') { app.setExport({ type, quality: Number(quality.value) }); }
       return problem ?? true;
     }
   });
