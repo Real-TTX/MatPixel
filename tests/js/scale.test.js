@@ -17,4 +17,6 @@ test('back again it is the same value', () => {
 
 test('how it is written', () => {
   assert.deepEqual([written(size, 24), written(opacity, 0.8), written({ times: 100 / 255, unit: '%' }, 24), written({}, 3)], ['24 px', '80 %', '9 %', '3']);
+  const signed = { signed: true }, hue = { signed: true, unit: '°' }, gamma = { step: 0.01, digits: 2 };
+  assert.deepEqual([written(signed, 5), written(signed, -5), written(signed, 0), written(signed, -0.4), written(hue, -30), written({ unit: '°' }, 90), written(gamma, 1), written(gamma, 0.35), written({ unit: 'px' }, -6)], ['+5', '−5', '0', '0', '−30°', '90°', '1.00', '0.35', '−6 px']);
 });

@@ -17,6 +17,10 @@ export class Host {
   load(files) { return this.app.places.load(files, this.reads); }
   /** { id, name, stamp } of the place somebody chose, or null. */
   saveAs(name, type) { return this.service.post('save-as', { name, type }); }
+  // with the part "dialogs" the app asks where with a dialog of its own, its places and this computer in one
+  async browse({ asLayer, place }) { return this.load(await this.service.post('dialogs/open', { asLayer, place })); }
+  saveTo(name, { only = null, computer = true } = {}) { return this.service.post('dialogs/save-as', { name, links: !!only, computer }); }
+  share(file) { return this.service.post('dialogs/link', { id: file.id }); }
   async encode(png, type, quality) { return (await this.service.ask(`encode?type=${type}&quality=${Math.round(quality * 100)}`, { method: 'POST', body: png })).blob(); }
   async clipboard() { const answer = await this.service.ask('clipboard'); return answer.status === 204 ? null : answer.blob(); }
   setClipboard(png) { return this.service.ask('clipboard', { method: 'PUT', body: png }); }

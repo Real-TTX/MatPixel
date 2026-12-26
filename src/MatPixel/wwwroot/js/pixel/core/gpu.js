@@ -575,6 +575,43 @@ export class Gpu {
     return touched;
   }
 
+  /** Draws pieces that the next frame takes back: the end of a stroke up to the pointer. */
+  drawTail(stroke, doc, pieces) {
+    const gl = this.gl, { bounds } = stroke;
+    const area = pieces.map(boundsOf).reduce(union, null), box = area && intersect(area, { x: 0, y: 0, w: doc.width, h: doc.height });
+    if (!box) { return null; }
+    const kept = tilesIn(box, doc.width, doc.height).map((key, i) => {
+      const t = tileRect(key, doc.width, doc.height), mask = stroke.masks.get(key);
+      if (!mask) { return { key }; }
+      const x = Math.max(0, Math.floor(box.x) - t.x), y = Math.max(0, Math.floor(box.y) - t.y), w = Math.min(t.w, Math.ceil(box.x + box.w) - t.x) - x, h = Math.min(t.h, Math.ceil(box.y + box.h) - t.y) - y;
+      if (w <= 0 || h <= 0) { return null; }
+      const { tex } = this.target(`tail${i}`, TILE, TILE, gl.R8);
+      this.into(mask.tex, t.w, t.h);
+      this.bind(0, tex);
+      gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, x, y, w, h);
+      return { key, mask, tex, t, x, y, w, h };
+    }).filter(Boolean);
+    const touched = this.drawPieces(stroke, doc, pieces);
+    stroke.bounds = bounds;
+    stroke.tail = { kept, touched };
+    return touched;
+  }
+
+  /** What was there before drawTail(). Gives the part of the picture that changes with it. */
+  dropTail(stroke) {
+    const gl = this.gl, { tail } = stroke;
+    if (!tail) { return null; }
+    stroke.tail = null;
+    for (const { key, mask, tex, x, y, w, h } of tail.kept) {
+      if (!mask) { const made = stroke.masks.get(key); if (made) { gl.deleteTexture(made.tex); stroke.masks.delete(key); } continue; }
+      this.into(tex, TILE, TILE);
+      this.bind(0, mask.tex);
+      gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, x, y, 0, 0, w, h);
+      mask.dirty = true;
+    }
+    return tail.touched;
+  }
+
   endStroke(stroke) {
     for (const { tex, shared } of stroke.masks.values()) { if (!shared) { this.gl.deleteTexture(tex); } }
     stroke.masks.clear();

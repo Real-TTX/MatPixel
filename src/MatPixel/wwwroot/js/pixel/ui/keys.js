@@ -1,5 +1,6 @@
 /* The keyboard: commands (commands.js) unless somebody types into a field or a dialog is open. Space for panning and Escape during a stroke are in pointer.js. */
 import { commandOf, COMMANDS, run } from './commands.js';
+import { isAsking } from './dialog.js';
 
 /** Does this element want the letters itself? (A dialog that was just closed still has the focus for a moment.) */
 export const isTyping = node => !!node?.closest?.('input:not([type=range]):not([type=radio]):not([type=checkbox]):not([type=color]), textarea, select, [contenteditable]') && !node.closest('dialog:not([open])');
@@ -11,7 +12,7 @@ const OF_FIELD = ['undo', 'redo', 'cut', 'copy', 'paste', 'selectAll'];
 
 export function startKeys(app, state) {
   document.addEventListener('keydown', e => {
-    if (e.defaultPrevented || e.isComposing || document.querySelector('dialog[open], .mp-menu')) { return; }
+    if (e.defaultPrevented || e.isComposing || isAsking() || document.querySelector('.mp-menu')) { return; }
     if (e.key === 'Escape' && !app.panels) { app.setPanels(true); return; }
     const id = commandOf(e);
     if (!id) { return; }

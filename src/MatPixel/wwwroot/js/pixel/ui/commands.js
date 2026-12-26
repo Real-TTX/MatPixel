@@ -142,7 +142,7 @@ export const COMMANDS = {
   actual: { text: 'Js.Cmd.Actual', icon: 'maximize', keys: ['ctrl+0'], can: picture, open: true, run: app => app.zoom(1) },
   fit: { text: 'Js.Cmd.Fit', icon: 'fit', keys: ['ctrl+b'], can: picture, open: true, run: app => app.fit() },
   panels: { text: 'Js.Cmd.Panels', icon: 'eye-off', keys: ['tab'], can: picture, open: true, run: app => app.setPanels(!app.panels) },
-  shortcuts: { text: 'Js.Cmd.Shortcuts', icon: 'keyboard', keys: ['f1'], can: always, open: true, run: () => dialogs.shortcuts(COMMANDS, keyText) }
+  shortcuts: { text: 'Js.Cmd.Shortcuts', icon: 'keyboard', keys: ['f1'], can: always, open: true, run: app => dialogs.shortcuts(app, COMMANDS, keyText) }
 };
 
 /** key: the key somebody pressed, for a command with several of them. */

@@ -37,8 +37,8 @@ export class Tools {
   // ---- what somebody chose there -------------------------------------------------------------------------------------------
 
   /** Carries an order out if it can be, and answers in any case: after the next frame, or without one when nobody sees the page. */
-  follow(n, run) {
-    if (this.native.isFree) { run(); }
+  follow(n, run, isFree = this.native.isFree) {
+    if (isFree) { run(); }
     this.n = Math.max(this.n, Number(n) || 0);
     let answered = false;
     const answer = () => { if (!answered) { answered = true; this.native.send(); } };

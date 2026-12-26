@@ -5,14 +5,15 @@ import { COMMANDS, firstKey, hint, keyText, run } from './commands.js';
 import { smallPng } from '../core/io.js';
 import { keepSmall, keptText } from './bars.js';
 import { closePicture } from './dialogs.js';
+import { isAsking } from './dialog.js';
 import { isTyping } from './keys.js';
 import { layerMenu } from './layers.js';
 import { closeMenu } from './menu.js';
 import { menuBar } from './menus.js';
+import { Forms } from './native-forms.js';
 import { Side } from './native-side.js';
 import { Tools } from './native-tools.js';
 
-const asking = () => !!document.querySelector('dialog[open]');
 
 /** An entry of a menu, as the app gets it. */
 function told(item) {
@@ -31,9 +32,13 @@ export class Native {
     this.tools = app.host.draws('tools') ? new Tools(app, state, sheets, this) : null;
     this.side = this.tools && app.host.draws('side') ? new Side(app, this, this.tools) : null;
     if (this.side) { this.parts.push(['native/side', () => this.side.all()], ['native/layers', () => this.side.layers()], ['native/history', () => this.side.history()], ['native/palette', () => this.side.palette()]); }
+    const draws = ['values', 'dialogs'].filter(part => app.host.draws(part));
+    this.forms = this.tools && draws.length ? new Forms(app, this, this.tools) : null;
+    if (this.side && draws.includes('values')) { this.parts.push(['native/card', () => this.forms.card()], ['native/values', () => this.forms.values()], ['native/counts', () => this.forms.counts()]); }
+    if (this.tools && draws.includes('dialogs')) { this.parts.push(['native/dialogs', () => this.forms.dialogs()], ['native/answers', () => this.forms.answers()]); }
     // the state of the tool closes what belongs together: it carries the number of the last order
     if (this.tools) { this.parts.push(['native/tools', () => this.tools.all()], ['native/tool', () => this.tools.now()]); }
-    app.on('pictures document tool session busy saving files changed places', () => this.soon());
+    app.on('pictures document tool session busy saving files changed places look card-moved card-counts dialogs', () => this.soon());
     for (const name of ['focusin', 'focusout']) { document.addEventListener(name, () => this.soon()); }
     new MutationObserver(() => this.soon()).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'], childList: false });
     // whoever goes to the menus of the app is done with a menu of the page
@@ -73,7 +78,7 @@ export class Native {
       pictures: app.pictures.map(p => ({ id: p.id, name: p.name, unsaved: app.isUnsaved(p) })), active: picture?.id ?? null,
       // a photo of another app: the first thing to do is giving it back
       main: edit ? { id: 'give', text: give, hint: [give, edit.place].filter(Boolean).join(': ') } : { id: 'export', text: t('Js.Export.Ok'), hint: hint('export') },
-      saving: app.busy ? 'busy' : app.saving, text: keptText(app), typing: asking() ? 'dialog' : isTyping(document.activeElement) ? 'field' : null
+      saving: app.busy ? 'busy' : app.saving, text: keptText(app), typing: isAsking() ? 'dialog' : isTyping(document.activeElement) ? 'field' : null
     };
   }
 
@@ -87,7 +92,7 @@ export class Native {
   // ---- what somebody chose there -------------------------------------------------------------------------------------------
 
   /** While a question waits for an answer or a tool is at work nothing else begins. */
-  get isFree() { return !this.state.acting && !asking(); }
+  get isFree() { return !this.state.acting && !isAsking(); }
 
   run(id) {
     if (!this.isFree) { return; }

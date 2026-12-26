@@ -8,6 +8,7 @@ import { el } from './dom.js';
 import { t } from './texts.js';
 import { openFile, saveArchive, savePicture, savePsd, smallPng, viewPicture } from '../core/io.js';
 import { openFrom, saveTo } from './browse.js';
+import { confirm, whileAsking } from './dialog.js';
 import { cleanEdit, isKept } from './places.js';
 import { pasteOwn } from './edit.js';
 import { reasonOf } from './app.js';
@@ -34,6 +35,7 @@ export async function fromHandle(handle) {
 
 /** "Open": with places the dialog of browse.js, else the one of the system. at: the place it begins with. */
 export async function pick(app, asLayer, at = null) {
+  if (app.host?.draws('dialogs')) { await pickThere(app, asLayer, at); return; }
   if (app.places && (await app.places.now()).length) {
     openFrom(app, { asLayer, at, computer: () => pickHere(app, asLayer), open: async (files, problems = null) => tell(problems || await app.open(files, { asLayer })) });
     return;
@@ -52,6 +54,11 @@ export async function openAddress(app, { picture, edit }) {
       tell(await app.open([Object.assign(new File([bytes], file.name), { edit: cleanEdit(file.edit, file.name) })]));
     });
   } catch (e) { console.warn('address', e); MatUi.toast(e.told || (e.message === 'signin' ? t('Js.Problem.SignIn') : edit ? t('Js.Problem.Edit') : t('Js.Problem.FileGone', t('Js.Picture.Untitled'))), { tone: 'danger' }); }
+}
+
+/** The app around the editor has the dialog with the places. */
+async function pickThere(app, asLayer, at) {
+  try { tell(await app.open(await whileAsking(app, () => app.host.browse({ asLayer, place: at })), { asLayer })); } catch (e) { tell([{ name: '', reason: reasonOf(e), told: e.told }]); }
 }
 
 async function pickHere(app, asLayer) {
@@ -83,10 +90,11 @@ export function download(blob, name) {
 }
 
 const asking = new Map();      // the files there is a question about → what they are now
-const overwrite = name => MatUi.confirm(t('Js.Save.Changed', name), { title: t('Js.Cmd.Save'), ok: t('Js.Save.Overwrite'), danger: true });
+const overwrite = (app, name) => confirm(app, t('Js.Save.Changed', name), { title: t('Js.Cmd.Save'), ok: t('Js.Save.Overwrite'), danger: true });
 
 /** Where a new file goes, or null when somebody changed their mind; { kind: 'download' } when the browser has no better way. where: { only, computer } of browse.js. */
 async function place(app, name, where) {
+  if (app.host?.draws('dialogs')) { const file = await whileAsking(app, () => app.host.saveTo(name, where)); return file && app.places.source(file); }
   if (app.places && (await app.places.now()).some(p => p.saves)) {
     const to = await saveTo(app, name, where);
     if (!to) { return null; }
@@ -109,14 +117,14 @@ async function write(app, file, blob, force = false) {
   if (isKept(file)) {
     try { return await app.places.write(file, blob, { force }); } catch (e) {
       if (e.message !== 'changed') { throw e; }
-      return await overwrite(file.name) ? write(app, file, blob, true) : undefined;
+      return await overwrite(app, file.name) ? write(app, file, blob, true) : undefined;
     }
   }
   const { handle, stamp } = file;
   if (await handle.requestPermission?.({ mode: 'readwrite' }) === 'denied') { throw new Error('denied'); }
   if (stamp !== null && !force) {
     const now = await handle.getFile().catch(() => null);
-    if (now && now.lastModified !== stamp && !await overwrite(file.name)) { return undefined; }
+    if (now && now.lastModified !== stamp && !await overwrite(app, file.name)) { return undefined; }
   }
   const stream = await handle.createWritable();
   await stream.write(blob); await stream.close();
@@ -201,7 +209,7 @@ export async function reload(app, { id, name, stamp }) {
   // it changed once more while the question is still there: one answer is enough
   if (asking.has(id)) { asking.set(id, stamp); return; }
   asking.set(id, stamp);
-  const yes = await MatUi.confirm(app.isUnsaved(picture) ? t('Js.Changed.Unsaved', name) : t('Js.Changed.Text', name), { title: t('Js.Changed.Title'), ok: t('Js.Changed.Load') }), now = asking.get(id);
+  const yes = await confirm(app, app.isUnsaved(picture) ? t('Js.Changed.Unsaved', name) : t('Js.Changed.Text', name), { title: t('Js.Changed.Title'), ok: t('Js.Changed.Load') }), now = asking.get(id);
   asking.delete(id);
   if (!yes || find() !== picture) { return; }
   await app.work(async () => {
@@ -240,7 +248,7 @@ async function made(app, doc, type, quality) {
 export async function exportAs(app, { type, quality, name }) {
   const { picture } = app, { doc, revision } = picture.history;
   try {
-    const file = app.host ? await app.host.saveAs(name, type) : null;
+    const file = app.host ? await whileAsking(app, () => app.host.saveAs(name, type)) : null;
     if (app.host && !file) { return null; }
     const blob = await app.work(() => made(app, doc, type, quality));
     if (file) { await app.places.write(file, blob, { force: true }); MatUi.toast(t('Js.Save.Done', file.name), { tone: 'success' }); } else { download(blob, `${fileName(name)}.${type}`); }

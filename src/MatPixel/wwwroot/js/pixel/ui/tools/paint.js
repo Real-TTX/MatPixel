@@ -10,7 +10,7 @@ function start(app, state, e, p, brush) {
   if (!doc) { return false; }
   // a mask the layer got just now belongs to the stroke
   if (doc !== app.doc) { app.engine.show(doc); }
-  const { size, hardness, opacity } = app.settings, all = { size, hardness, opacity, pressure: e.pointerType === 'pen', ...brush };
+  const { size, hardness, opacity } = app.settings, all = { size, hardness, opacity, pressure: p.pressure !== undefined, ...brush };
   if (e.shiftKey && last?.picture === app.picture) { app.engine.beginStroke(all, last); app.engine.moveStroke([p]); } else { app.engine.beginStroke(all, p); }
   if (!app.engine.stroke) { return false; }
   last = { x: p.x, y: p.y, picture: app.picture };

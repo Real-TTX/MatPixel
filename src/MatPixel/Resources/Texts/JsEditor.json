@@ -30,6 +30,7 @@
   "Js.Card.Lost": { "en": "The graphics card was reset. Your picture is back in a moment.", "de": "Die Grafikkarte wurde zurückgesetzt. Dein Bild ist gleich wieder da." },
   "Js.Card.None": { "en": "MatPixel needs WebGL 2. Switch on hardware acceleration in the settings of your browser, or use a newer one.", "de": "MatPixel braucht WebGL 2. Schalte die Hardwarebeschleunigung in den Einstellungen deines Browsers ein oder nimm einen neueren." },
   "Js.Card.Title": { "en": "The graphics card cannot be used", "de": "Die Grafikkarte ist nicht nutzbar" },
+  "Js.Card.Histogram": { "en": "How bright the picture is", "de": "Wie hell das Bild ist" },
   "Js.Card.Reset": { "en": "Reset", "de": "Zurücksetzen" },
   "Js.Close.Ok": { "en": "Close without saving", "de": "Ohne Speichern schließen" },
   "Js.Close.Text": { "en": "Your last changes to \"{0}\" are not saved.", "de": "Deine letzten Änderungen an „{0}“ sind nicht gespeichert." },

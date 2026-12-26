@@ -1,52 +1,47 @@
-/* The dialogs: a new picture, a name, the sizes, a soft edge, export, the list of shortcuts. They are dialogs of the toolkit (window.MatUi). */
-import { el } from './dom.js';
-import { choice, dialog, field } from './dialog.js';
+/* What the editor asks for: a new picture, a name, the sizes, a soft edge, export; and the list of shortcuts. Every one is a form (dialog.js). */
+import { ask, prompt } from './dialog.js';
 import { t, number } from './texts.js';
 import { sizeProblem } from '../core/tiles.js';
 import { featherSelection, resize, setCanvas, setLayer } from './edit.js';
 import { exportAs, exportTypes, save } from './save.js';
 
-const { MatUi } = window;
-const PRESETS = [
-  { text: 'Js.Size.Screen', width: 1920, height: 1080 }, { text: 'Js.Size.Square', width: 1080, height: 1080 }, { text: 'Js.Size.Story', width: 1080, height: 1920 },
-  { text: 'Js.Size.A4', width: 2480, height: 3508 }, { text: 'Js.Size.Photo', width: 6000, height: 4000 }
-];
+const PRESETS = [['Js.Size.Screen', 1920, 1080], ['Js.Size.Square', 1080, 1080], ['Js.Size.Story', 1080, 1920], ['Js.Size.A4', 2480, 3508], ['Js.Size.Photo', 6000, 4000]];
+const MOST = 20000;
 
 export const sizeText = (width, height) => {
   const problem = sizeProblem(width, height);
   return problem === 'side' ? t('Js.Problem.Side') : problem === 'pixels' ? t('Js.Problem.Pixels') : problem ? t('Js.Problem.Size') : '';
 };
 
+/** Width and height beside each other. */
+const sides = () => [['width', 'Js.New.Width'], ['height', 'Js.New.Height']].map(([key, text]) => ({ kind: 'number', key, label: t(text), min: 1, max: MOST, step: 1, unit: 'px', pair: true }));
+
 export function newPicture(app) {
-  let background = 'white';
-  const name = el('input', { value: '', maxLength: 120, placeholder: t('Js.Picture.Untitled'), autocomplete: 'off' });
-  const width = side(1920, () => mark()), height = side(1080, () => mark());
-  const presets = PRESETS.map(p => el('button.mp-preset', { onclick: () => { width.value = p.width; height.value = p.height; mark(); } },
-    el('span.mp-preset__shape', { 'data-shape': p.width === p.height ? 'square' : p.width > p.height ? 'wide' : 'tall' }), el('span', {}, t(p.text)), el('small', {}, `${p.width} × ${p.height}`)));
-  function mark() { presets.forEach((b, i) => b.setAttribute('aria-pressed', String(PRESETS[i].width === +width.value && PRESETS[i].height === +height.value))); }
-  mark();
-  dialog({
-    title: t('Js.Cmd.New'), mark: 'file-new', ok: t('Js.New.Create'), wide: true,
-    body: el('div.mp-form', {}, el('div.mp-presets', { role: 'group', 'aria-label': t('Js.New.Presets') }, presets),
-      el('div.mp-form__pair', {}, field(t('Js.New.Width'), width, 'px'), field(t('Js.New.Height'), height, 'px')),
-      choice(t('Js.New.Background'), 'mp-background', [{ value: 'white', text: t('Js.New.White'), swatch: 'white' }, { value: 'back', text: t('Js.New.Back'), swatch: 'back' }, { value: 'none', text: t('Js.New.Transparent'), swatch: 'none' }], background, v => { background = v; }),
-      field(t('Js.Picture.Name'), name)),
-    submit: async () => {
-      const w = Number(width.value), h = Number(height.value), problem = sizeText(w, h);
+  const values = { width: 1920, height: 1080, size: '1920x1080', background: 'white', name: '' };
+  return ask(app, {
+    title: t('Js.Cmd.New'), icon: 'file-new', ok: t('Js.New.Create'), wide: true, values,
+    fields: [
+      { kind: 'sizes', key: 'size', label: t('Js.New.Presets'), options: PRESETS.map(([text, w, h]) => ({ value: `${w}x${h}`, text: t(text), detail: `${w} × ${h}`, shape: w === h ? 'square' : w > h ? 'wide' : 'tall' })) },
+      ...sides(),
+      { kind: 'choice', key: 'background', label: t('Js.New.Background'), options: [['white', 'Js.New.White'], ['back', 'Js.New.Back'], ['none', 'Js.New.Transparent']].map(([value, text]) => ({ value, text: t(text), swatch: value })) },
+      { kind: 'text', key: 'name', label: t('Js.Picture.Name'), placeholder: t('Js.Picture.Untitled') }],
+    change(v, key) { if (key === 'size') { [v.width, v.height] = v.size.split('x').map(Number); } else { v.size = `${v.width}x${v.height}`; } },
+    submit: async ({ width, height, background, name }) => {
+      const problem = sizeText(width, height);
       if (problem) { return problem; }
-      await app.create({ name: name.value.trim() || t('Js.Picture.Untitled'), width: w, height: h, background: background === 'white' ? { r: 255, g: 255, b: 255 } : background === 'back' ? app.back : null });
+      await app.create({ name: name.trim() || t('Js.Picture.Untitled'), width, height, background: background === 'white' ? { r: 255, g: 255, b: 255 } : background === 'back' ? app.back : null });
       return '';
     }
   });
 }
 
 export async function renamePicture(app) {
-  const name = await MatUi.prompt(t('Js.Picture.Name'), { title: t('Js.Cmd.Rename'), value: app.picture.name, ok: t('Js.Dialog.Rename') });
+  const name = await prompt(app, t('Js.Picture.Name'), { title: t('Js.Cmd.Rename').replace(/\s*…$/, ''), value: app.picture.name, ok: t('Js.Dialog.Rename') });
   if (name !== null) { app.rename(name); }
 }
 
 export async function renameLayer(app, layer) {
-  const name = await MatUi.prompt(t('Js.Layer.Name'), { title: t('Js.Layer.Rename'), value: layer.name, ok: t('Js.Dialog.Rename') });
+  const name = await prompt(app, t('Js.Layer.Name'), { title: t('Js.Layer.Rename'), value: layer.name, ok: t('Js.Dialog.Rename') });
   if (name !== null && app.doc) { setLayer(app, layer.id, { name }); }
 }
 
@@ -55,82 +50,75 @@ export async function closePicture(app, picture) {
   if (picture === app.picture) { app.settle(); }
   if (!app.isUnsaved(picture)) { app.close(picture); return; }
   await app.select(picture);
-  dialog({
-    title: t('Js.Cmd.Close'), mark: 'x', ok: picture.edit && !picture.file ? t('Js.Cmd.Give', picture.edit.app) : t('Js.Cmd.Save'), body: el('p', {}, t('Js.Close.Text', picture.name)), other: { text: t('Js.Close.Ok'), run: () => app.close(picture) },
-    submit: async () => { if (!await save(app, { picture })) { return true; } app.close(picture); return ''; }
+  const end = await ask(app, {
+    title: t('Js.Cmd.Close'), icon: 'x', ok: picture.edit && !picture.file ? t('Js.Cmd.Give', picture.edit.app) : t('Js.Cmd.Save'), other: { text: t('Js.Close.Ok') },
+    fields: [{ kind: 'hint', label: t('Js.Close.Text', picture.name) }], submit: async () => !await save(app, { picture })
   });
+  if (end) { app.close(picture); }
 }
 
-const side = (value, input) => el('input', { type: 'number', min: 1, max: 20000, step: 1, value, inputMode: 'numeric', required: true, oninput: input });
-
 export function imageSize(app) {
-  const { doc } = app, ratio = doc.width / doc.height;
-  const width = side(doc.width, () => { if (keep.checked && width.value) { height.value = Math.max(1, Math.round(width.value / ratio)); } show(); });
-  const height = side(doc.height, () => { if (keep.checked && height.value) { width.value = Math.max(1, Math.round(height.value * ratio)); } show(); });
-  const keep = el('input', { type: 'checkbox', checked: true, onchange: () => { if (keep.checked) { width.dispatchEvent(new Event('input')); } } }), crisp = el('input', { type: 'checkbox' });
-  const steps = [25, 50, 75, 150, 200].map(p => el('button.mat-btn.mat-btn--secondary.mat-btn--sm', { onclick: () => { width.value = Math.max(1, Math.round(doc.width * p / 100)); height.value = Math.max(1, Math.round(doc.height * p / 100)); show(); } }, `${p} %`));
-  const share = el('p.mp-muted');
-  const show = () => { share.textContent = t('Js.Size.Share', number(doc.width), number(doc.height), number(width.value / doc.width * 100, 1)); };
-  show();
-  dialog({
-    title: t('Js.Cmd.ImageSize'), mark: 'scaling', ok: t('Js.Cmd.Apply'),
-    body: el('div.mp-form', {}, el('div.mp-form__pair', {}, field(t('Js.New.Width'), width, 'px'), field(t('Js.New.Height'), height, 'px')), el('div.mp-form__steps', {}, steps), share,
-      el('label.mat-check', {}, keep, el('span', {}, t('Js.Size.Keep'))), el('label.mat-check', {}, crisp, el('span', {}, t('Js.Size.Crisp')))),
-    submit: () => {
-      const w = Number(width.value), h = Number(height.value), problem = sizeText(w, h);
-      if (!problem && (w !== doc.width || h !== doc.height)) { resize(app, w, h, crisp.checked); }
+  const { doc } = app, ratio = doc.width / doc.height, other = (key, value) => Math.max(1, Math.round(key === 'width' ? value / ratio : value * ratio));
+  const share = v => t('Js.Size.Share', number(doc.width), number(doc.height), number(v.width / doc.width * 100, 1));
+  const values = { width: doc.width, height: doc.height, keep: true, crisp: false };
+  values.share = share(values);
+  return ask(app, {
+    title: t('Js.Cmd.ImageSize'), icon: 'scaling', ok: t('Js.Cmd.Apply'), values,
+    fields: [...sides(), { kind: 'steps', key: 'percent', label: t('Js.Cmd.ImageSize').replace(/\s*…$/, ''), options: [25, 50, 75, 150, 200].map(p => ({ value: String(p), text: `${p} %` })) }, { kind: 'note', key: 'share' },
+      { kind: 'toggle', key: 'keep', label: t('Js.Size.Keep') }, { kind: 'toggle', key: 'crisp', label: t('Js.Size.Crisp') }],
+    change(v, key) {
+      if (key === 'percent') { [v.width, v.height] = [doc.width, doc.height].map(x => Math.max(1, Math.round(x * v.percent / 100))); }
+      if (key === 'height' && v.keep && v.height > 0) { v.width = other('height', v.height); }
+      if ((key === 'width' || key === 'keep') && v.keep && v.width > 0) { v.height = other('width', v.width); }
+      v.share = share(v);
+    },
+    submit({ width, height, crisp }) {
+      const problem = sizeText(width, height);
+      if (!problem && (width !== doc.width || height !== doc.height)) { resize(app, width, height, crisp); }
       return problem;
     }
   });
 }
 
 export function canvasSize(app) {
-  const { doc } = app, width = side(doc.width), height = side(doc.height), PLACES = [0, 0.5, 1];
-  let at = [0.5, 0.5];
-  const names = [['Js.Anchor.TopLeft', 'Js.Anchor.Top', 'Js.Anchor.TopRight'], ['Js.Anchor.Left', 'Js.Anchor.Middle', 'Js.Anchor.Right'], ['Js.Anchor.BottomLeft', 'Js.Anchor.Bottom', 'Js.Anchor.BottomRight']];
-  const cells = PLACES.flatMap((y, row) => PLACES.map((x, column) => el('button.mp-anchor__cell', { title: t(names[row][column]), 'aria-label': t(names[row][column]), onclick: () => { at = [x, y]; show(); } })));
-  const show = () => cells.forEach((c, i) => c.setAttribute('aria-pressed', String(at[0] === PLACES[i % 3] && at[1] === PLACES[Math.floor(i / 3)])));
-  show();
-  dialog({
-    title: t('Js.Cmd.CanvasSize'), mark: 'expand', ok: t('Js.Cmd.Apply'),
-    body: el('div.mp-form', {}, el('div.mp-form__pair', {}, field(t('Js.New.Width'), width, 'px'), field(t('Js.New.Height'), height, 'px')),
-      el('div', {}, el('span.mat-label', {}, t('Js.Size.Anchor')), el('div.mp-anchor', { role: 'group', 'aria-label': t('Js.Size.Anchor') }, cells))),
-    submit: () => {
-      const w = Number(width.value), h = Number(height.value), problem = sizeText(w, h);
-      if (!problem && (w !== doc.width || h !== doc.height)) { setCanvas(app, w, h, ...at); }
+  const { doc } = app, names = ['TopLeft', 'Top', 'TopRight', 'Left', 'Middle', 'Right', 'BottomLeft', 'Bottom', 'BottomRight'];
+  return ask(app, {
+    title: t('Js.Cmd.CanvasSize'), icon: 'expand', ok: t('Js.Cmd.Apply'), values: { width: doc.width, height: doc.height, at: '4' },
+    fields: [...sides(), { kind: 'anchor', key: 'at', label: t('Js.Size.Anchor'), options: names.map((name, i) => ({ value: String(i), text: t(PLACES[name]) })) }],
+    submit({ width, height, at }) {
+      const problem = sizeText(width, height);
+      if (!problem && (width !== doc.width || height !== doc.height)) { setCanvas(app, width, height, at % 3 / 2, Math.floor(at / 3) / 2); }
       return problem;
     }
   });
 }
+const PLACES = {
+  TopLeft: 'Js.Anchor.TopLeft', Top: 'Js.Anchor.Top', TopRight: 'Js.Anchor.TopRight', Left: 'Js.Anchor.Left', Middle: 'Js.Anchor.Middle', Right: 'Js.Anchor.Right',
+  BottomLeft: 'Js.Anchor.BottomLeft', Bottom: 'Js.Anchor.Bottom', BottomRight: 'Js.Anchor.BottomRight'
+};
 
 export function feather(app) {
-  const radius = el('input', { type: 'number', min: 1, max: 250, step: 1, value: 10, inputMode: 'numeric' });
-  dialog({
-    title: t('Js.Cmd.Feather'), mark: 'feather', ok: t('Js.Cmd.Apply'), body: el('div.mp-form', {}, field(t('Js.Select.Feather'), radius, 'px')),
-    submit: () => { const r = Number(radius.value); if (!(r >= 1 && r <= 250)) { return t('Js.Problem.Feather'); } featherSelection(app, r); return ''; }
+  return ask(app, {
+    title: t('Js.Cmd.Feather'), icon: 'feather', ok: t('Js.Cmd.Apply'), values: { radius: 10 }, fields: [{ kind: 'number', key: 'radius', label: t('Js.Select.Feather'), min: 1, max: 250, step: 1, unit: 'px' }],
+    submit({ radius }) { if (!(radius >= 1 && radius <= 250)) { return t('Js.Problem.Feather'); } featherSelection(app, radius); return ''; }
   });
 }
 
 const FORMATS = { png: 'PNG', jpg: 'JPG', webp: 'WebP', psd: 'PSD', ora: 'OpenRaster' };
 export async function exportPicture(app) {
-  const { doc, picture } = app, types = await exportTypes(app);
-  const kept = app.lastExport;
-  let type = types.includes(kept.type) ? kept.type : 'png';
-  const name = el('input', { value: picture.name, maxLength: 120, autocomplete: 'off' });
-  const quality = el('input.mat-range', { type: 'range', min: 40, max: 100, value: kept.quality, 'aria-label': t('Js.Export.Quality'), oninput: () => show() });
-  const value = el('output'), about = el('p.mp-muted');
-  const row = el('div.mp-form__range', {}, el('div', {}, el('span.mat-label', {}, t('Js.Export.Quality')), value), quality);
-  function show() {
-    row.hidden = !['jpg', 'webp'].includes(type); value.textContent = `${quality.value} %`; quality.style.setProperty('--mat-range', `${(quality.value - 40) / 0.6}%`);
-    about.textContent = `${t('Js.Export.Size', number(doc.width), number(doc.height))} ${type === 'psd' || type === 'ora' ? t('Js.Export.Layers') : type === 'jpg' ? t('Js.Export.White') : ''}`.trim();
-  }
-  show();
-  dialog({
-    title: t('Js.Cmd.Export'), mark: 'image-down', ok: t('Js.Export.Ok'),
-    body: el('div.mp-form', {}, choice(t('Js.Export.Format'), 'mp-format', types.map(v => ({ value: v, text: FORMATS[v] })), type, v => { type = v; show(); }), row, field(t('Js.Export.Name'), name), about),
-    submit: async () => {
-      const problem = await exportAs(app, { type, quality: quality.value / 100, name: name.value.trim() || picture.name });
-      if (problem === '') { app.setExport({ type, quality: Number(quality.value) }); }
+  const { doc, picture } = app, types = await exportTypes(app), kept = app.lastExport;
+  const about = type => `${t('Js.Export.Size', number(doc.width), number(doc.height))} ${type === 'psd' || type === 'ora' ? t('Js.Export.Layers') : type === 'jpg' ? t('Js.Export.White') : ''}`.trim();
+  const values = { type: types.includes(kept.type) ? kept.type : 'png', quality: kept.quality, name: picture.name };
+  values.about = about(values.type);
+  await ask(app, {
+    title: t('Js.Cmd.Export'), icon: 'image-down', ok: t('Js.Export.Ok'), values,
+    fields: [{ kind: 'choice', key: 'type', label: t('Js.Export.Format'), options: types.map(value => ({ value, text: FORMATS[value] })) }, { kind: 'slider', key: 'quality', label: t('Js.Export.Quality'), min: 40, max: 100, step: 1, unit: '%' },
+      { kind: 'text', key: 'name', label: t('Js.Export.Name') }, { kind: 'note', key: 'about' }],
+    hidden: ({ type }) => (['jpg', 'webp'].includes(type) ? [] : ['quality']),
+    change(v) { v.about = about(v.type); },
+    submit: async ({ type, quality, name }) => {
+      const problem = await exportAs(app, { type, quality: quality / 100, name: name.trim() || picture.name });
+      if (problem === '') { app.setExport({ type, quality }); }
       return problem ?? true;
     }
   });
@@ -146,15 +134,14 @@ const GROUPS = [
 ];
 
 /** commands, keyText: from commands.js, which needs the dialogs itself. */
-export function shortcuts(commands, keyText) {
-  const row = (text, keys) => el('div.mp-keys__row', {}, el('span', {}, text), el('kbd', {}, keys));
+export function shortcuts(app, commands, keyText) {
   const more = {
     'Js.Shortcuts.Tools': [[t('Js.Shortcuts.Line'), t('Js.Shortcuts.LineKeys')], [t('Js.Shortcuts.Back'), t('Js.Shortcuts.BackKeys')], [t('Js.Shortcuts.Pick'), t('Js.Shortcuts.PickKeys')], [t('Js.Shortcuts.Source'), t('Js.Shortcuts.SourceKeys')]],
     'Js.Menu.Selection': [[t('Js.Shortcuts.AddTo'), t('Js.Shortcuts.AddToKeys')], [t('Js.Shortcuts.TakeFrom'), t('Js.Shortcuts.TakeFromKeys')]],
     'Js.Shortcuts.View': [[t('Js.Shortcuts.Wheel'), t('Js.Shortcuts.WheelKeys')], [t('Js.Shortcuts.Pan'), t('Js.Shortcuts.PanKeys')]]
   };
-  dialog({
-    title: t('Js.Cmd.Shortcuts'), mark: 'keyboard', wide: true,
-    body: el('div.mp-keys', {}, GROUPS.map(([title, ids]) => el('section', {}, el('h3', {}, t(title)), ids.map(id => row(t(commands[id].text), keyText(id))), (more[title] || []).map(([text, keys]) => row(text, keys)))))
+  return ask(app, {
+    title: t('Js.Cmd.Shortcuts'), icon: 'keyboard', wide: true,
+    fields: [{ kind: 'keys', groups: GROUPS.map(([title, ids]) => ({ text: t(title), rows: [...ids.map(id => [t(commands[id].text), keyText(id)]), ...(more[title] || [])].map(([text, keys]) => ({ text, keys })) })) }]
   });
 }

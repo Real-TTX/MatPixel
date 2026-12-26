@@ -7,6 +7,7 @@ import { freeKeys } from './ui/commands.js';
 import { contextBar } from './ui/context.js';
 import { layersPanel } from './ui/layers.js';
 import { newPicture } from './ui/dialogs.js';
+import { isAsking } from './ui/dialog.js';
 import { Drafts } from './ui/drafts.js';
 import { startFonts } from './ui/fonts.js';
 import { Host } from './ui/host.js';
@@ -163,7 +164,7 @@ function start() {
   const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
   let inside = 0;
   const hide = () => { inside = 0; drop.hidden = true; };
-  window.addEventListener('dragenter', e => { if (hasFiles(e) && !document.querySelector('dialog[open]')) { inside++; drop.hidden = false; drop.lastChild.hidden = !app.doc; } });
+  window.addEventListener('dragenter', e => { if (hasFiles(e) && !isAsking()) { inside++; drop.hidden = false; drop.lastChild.hidden = !app.doc; } });
   window.addEventListener('dragleave', e => { if (hasFiles(e) && --inside <= 0) { hide(); } });
   window.addEventListener('dragover', e => {
     if (!hasFiles(e)) { return; }
@@ -181,7 +182,7 @@ function start() {
     tell(await app.open(await Promise.all(files.map((f, i) => (handles[i]?.kind === 'file' && /\.matpixel$/i.test(f.name) ? fromHandle(handles[i]) : f))), { asLayer }));
   });
   document.addEventListener('paste', e => {
-    if (document.querySelector('dialog[open]') || isTyping(e.target)) { return; }
+    if (isAsking() || isTyping(e.target)) { return; }
     const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
     e.preventDefault();
     // the app around the editor knows better what is on the clipboard
@@ -210,12 +211,12 @@ function start() {
         if (more.length) { try { tell(await app.open(await app.host.load(more))); } catch (e) { tell([{ name: more[0].name, reason: e.message }]); } }
         if (open.length) { await app.select(there(open.at(-1))); }
       },
-      new() { app.settle(); newPicture(app); },
+      new() { if (!isAsking()) { app.settle(); newPicture(app); } },
       async paste() { const blob = await app.host.clipboard(); if (blob) { tell(await app.open([new File([blob], '', { type: 'image/png' })])); } },
       changed: ({ file }) => reload(app, file),
       theme: ({ theme }) => window.MatUi.theme.set(theme),
       places: () => app.places.refresh(),
-      async browse({ place }) { await app.places.refresh(); if (!document.querySelector('dialog[open]')) { await pick(app, false, place); } },
+      async browse({ place }) { await app.places.refresh(); if (!isAsking()) { await pick(app, false, place); } },
       settings: ({ value, stamp }) => sync.take(value, stamp),
       run: ({ id }) => native?.run(id),
       picture: ({ id, close }) => native?.picture(id, close),
@@ -229,6 +230,8 @@ function start() {
       mix: order => native?.side?.mix(order),
       step: order => native?.side?.step(order),
       small: order => native?.side?.small(order),
+      value: order => native?.forms?.value(order),
+      press: order => native?.forms?.press(order),
       async close() { app.settle(); await drafts.finish(); await app.host.closed(); }
     });
     app.host?.state();

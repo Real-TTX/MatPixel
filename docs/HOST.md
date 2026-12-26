@@ -86,11 +86,13 @@ In the program these are photos opened from the place `photo` and orders of MatP
 ## Parts the app draws
 
 The app may draw parts of the window itself. It names them in the configuration, `"host": { …, "native": ["head"] }`; the page leaves out exactly these and sends what they show. Without the list, or with a name the page does not
-know, the editor looks as it always does. There are three parts:
+know, the editor looks as it always does. There are five parts:
 
 - `head`: the menus, the open pictures, saving and export. The bar with the settings of the tool then also has undo, redo and the zoom, and the bars never float.
 - `tools`, only together with `head`: the tools with the two colours, the settings of the tool, undo, redo and the zoom. The page then begins with the canvas; only colour and layers stand at its right edge.
-- `side`, only together with `tools`: the colour, the layers and the history. The canvas is then all there is; the values of an adjustment, of effects and of a filter still come as a card of the page above it.
+- `side`, only together with `tools`: the colour, the layers and the history. The canvas is then all there is, and above it the card with the values of an adjustment, of effects, of a filling or of a filter.
+- `values`, only together with `side`: these values. No card of the page is left.
+- `dialogs`, only together with `tools`: everything the page asks for, and the dialogs with the places and the link of a picture. Short messages (saved, could not be read) stay with the page.
 
 The words come in the language of the page, the icons are names of its two sprites. The page sends one request after the other and only what is new, the last one counts; after a crash or a reload it sends everything again.
 
@@ -107,6 +109,11 @@ The words come in the language of the page, the icons are names of its two sprit
 | `POST /host/native/layers` | part `side`: `{ "active": "l1", "onMask": false, "blend": "normal", "opacity": 1, "group": false, "rows": [ row, … ], "menu": [ item, … ] }`, or `null` without a picture. `blend`, `opacity`, `group` and `menu` are those of the active layer. The rows are the ones that are to be seen, the topmost first; what lies in a group that is folded is not among them |
 | `POST /host/native/history` | part `side`: `{ "index": 2, "steps": [{ "text": "Pinsel", "icon": "brush" }, …] }`, the oldest first. What comes after `index` has been undone |
 | `POST /host/native/palette` | part `side`: `{ "colours": ["#e4572e", …] }`: up to eight colours of the picture, none without one. A moment after the picture changed |
+| `POST /host/native/card` | part `values`: the form that is open beside the picture (below), or `null`. Sent once per form; what stands in it comes with `values` |
+| `POST /host/native/values` | part `values`: `{ "id": "f3", "values": { "brightness": 12 }, "hidden": [], "problem": "", "busy": false }`, or `null` |
+| `POST /host/native/counts` | part `values`: `{ "id": "f3", "heights": { "all": [0, 12, …], "red": […], "green": […], "blue": […] } }`: how often every value of 0 to 255 is there in the picture below, as heights of 0 to 100. Only for levels and curves, a moment after the form; else `null` |
+| `POST /host/native/dialogs` | part `dialogs`: `{ "dialogs": [ form, … ] }`: what the page asks now. Mostly none or one; a question may bring up another one, the last lies on top and only that one listens |
+| `POST /host/native/answers` | part `dialogs`: `{ "answers": [{ "id": "f4", "values": { … }, "hidden": [], "problem": "Zu groß", "busy": false }] }`, one for every dialog. `problem`: why it could not be done, the dialog stays; `busy`: it is being done |
 | `PUT /host/native/small/{name}` | part `side`: a small picture of a layer (at most 96 px) or a mask (at most 72 px) as a PNG, after `small` has asked for it |
 
 All of them are answered with 204. What somebody chooses goes back as an event: `run` `{ "id": "undo" }` for an item, `picture` `{ "id": "4f…", "close": false }` for an open picture. They count at once or not at all: the app
@@ -154,6 +161,48 @@ so a row never jumps back either.
 
 The words in `text`: `colour`, `layers`, `history` (the panels), `wheel`, `light`, `hex`, `found` (the colours of the picture), `blend`, `opacity`, `show`, `hide`, `mask` (edit it), `effects`, `unlock`, `fold`, `unfold`.
 
+**A form** is what a card or a dialog asks for: `{ "id": "f3", "kind": "adjust", "title": "Tonwerte", "icon": "levels", "wide": false, "fields": [ field, … ], "buttons": [{ "id": "reset", "text": "Zurücksetzen", "look": null }] }`.
+`kind`: `adjust`, `effects`, `fill`, `filter` or `dialog`. `look`: `main`, `danger` or `null`. The `id` never comes back for another form. A field has a `kind`, a `label` and, when it has a value, a `key`:
+
+| Kind | More | Its value |
+| --- | --- | --- |
+| `slider` | as an option of a tool, and `digits` (0): decimals, `signed` (`false`): a plus is written too | a number. A minus is written as `−`, and `°` stands close to its number |
+| `number` | `min`, `max`, `step`, `unit`, `pair`: beside the next one that has it | a number |
+| `text` | `placeholder`, `most` (120) characters | a text |
+| `choice` | `options` `[{ "value", "text", "swatch": "white" }]`; `swatch` (`white`, `back`: the background colour, `none`) may be missing | one of them |
+| `toggle`, `switch` | a `switch` begins a part: the fields up to the next one belong to it, a `colour` directly behind it stands beside it | `true` or `false` |
+| `colour` | | `#e4572e` |
+| `steps` | `options` `[{ "value": "50", "text": "50 %" }]`: buttons that set other fields | none |
+| `sizes` | `options` `[{ "value": "1920x1080", "text": "Bildschirm", "detail": "1920 × 1080", "shape": "wide" }]`; `shape`: `wide`, `square`, `tall` | the one that fits, or another text when none does |
+| `anchor` | nine `options`, row by row | one of them |
+| `note` | | a text to read: it changes |
+| `hint` | no key | the `label` is a text to read |
+| `keys` | no key; `groups` `[{ "text": "Werkzeuge", "rows": [{ "text": "Pinsel", "keys": "B" }] }]` | |
+| `histogram` | no key: the counts with three marks: `black`, `white` and between them `black + (white − black) · 0.5^gamma`, all three are values of this form | |
+| `curve` | `options`: its colours (`all`, `red`, `green`, `blue`), `title`: their name | `{ "all": [[0, 0], [255, 255]], … }`: 2 to 16 points per colour. The order carries one colour: `{ "channel": "red", "points": [[0, 0], [100, 180], [255, 255]] }` |
+
+A field whose key is in `hidden` has no use now. One value may change others; the page says so in `values`.
+
+| Order | Data | What the page does |
+| --- | --- | --- |
+| `value` | `{ "form": "f3", "key": "brightness", "value": 12, "live": true, "n": 30 }` | sets a value; `live` as for a tool. A value that makes no sense, a hidden one and one of a form that is gone change nothing |
+| `press` | `{ "form": "f3", "button": "reset", "n": 31 }` | presses a button of the form. A card also knows `close` (its cross; for a filter that is `cancel`) and `drop`: the hand let go without a value. A dialog closes with `cancel` |
+
+They have numbers like the other orders. While a dialog is open only orders for the last one count, and `typing` of the head is `dialog`. After `ok` the dialog is gone from the list, or it says a `problem`.
+
+**The dialogs of the app** in the part `dialogs`: the page asks for them and waits, however long it takes.
+
+| Request | Answer |
+| --- | --- |
+| `POST /host/dialogs/open` `{ "asLayer": false, "place": null }` | the dialog Open with all places and this computer, at `place` when it is one. A list of files as from `open`, empty when it was cancelled |
+| `POST /host/dialogs/save-as` `{ "name": "Sommer", "links": false, "computer": true }` | where a `.matpixel` goes, and its name: a file as from `save-as`, or `null`. `links`: only places where a picture can get a link; `computer`: `false` leaves this computer out |
+| `POST /host/dialogs/link` `{ "id": "k3…" }` | 204 when it was closed: the link of this file of a place, everything about it is done by the app |
+
+## A pen on a Mac
+
+WebKit takes a pen for a mouse and says nothing of its pressure. The app gets it from the system and calls `matpixel.takePen(pressure, wipes)` in the page before the browser hears of the same movement: `pressure` is 0 to 1, `wipes` the
+other end of the pen. While a pen is near, 0 is right for a movement without a touch; `matpixel.takePen(null)` when it is gone: then it is a mouse again. On Windows the browser does all of this itself.
+
 ## Events of the app
 
 `GET /host/events` is an `EventSource`; every event has a name and JSON as data. The app keeps events until a page listens, so nothing is lost while the editor starts.
@@ -171,5 +220,6 @@ The words in `text`: `colour`, `layers`, `history` (the panels), `wheel`, `light
 | `run`, `picture` | `{ "id": "undo" }`, `{ "id": "4f…", "close": false }` | what somebody chose in a part the app draws, see above |
 | `tool`, `set`, `colour`, `panel` | `{ "id": "brush", "n": 17 }`, `{ "tool": "brush", "key": "size", "value": 30, "live": true, "n": 18 }`, `{ "id": "fore", "n": 19 }`, `{ "id": "layers", "n": 20 }` | an order of the part `tools`, see above |
 | `paint`, `layer`, `move`, `mix`, `step` | `{ "id": "l1", "act": "eye", "n": 21 }` … | an order of the part `side`, see above |
+| `value`, `press` | `{ "form": "f3", "key": "gamma", "value": 1.2, "live": false, "n": 22 }`, `{ "form": "f3", "button": "ok", "n": 23 }` | an order for a form, see above |
 | `small` | `{ "names": ["p7"] }` | sends these small pictures of layers and masks, see above |
 | `close` | `{}` | puts the open pictures into the browser's storage and sends `POST /host/closed`; the app waits for that (10 seconds at most) before it ends. Nothing is asked: what is not saved is there again at the next start |

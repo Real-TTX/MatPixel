@@ -112,7 +112,11 @@ export class Engine {
     const { gpu, doc, view } = this;
     if (!doc || gpu.lost || !this.canvas.width) { return; }
     gpu.frame++;
-    if (this.stroke && this.queue.length) { this.dirty = this.dirty === 'all' ? 'all' : union(this.dirty, this.drawQueue()); }
+    if (this.stroke && this.path && this.isMoving) {
+      this.isMoving = false;
+      const changed = [gpu.dropTail(this.stroke), this.drawQueue(), gpu.drawTail(this.stroke, doc, this.path.rest())].filter(Boolean);
+      if (this.dirty !== 'all') { this.dirty = [this.dirty, ...changed].filter(Boolean).reduce((a, b) => union(a, b), null); }
+    }
     const w = this.canvas.width, h = this.canvas.height;
     const target = gpu.target('view', w, h);
     if (!sameView(this.shown, view)) {
@@ -217,6 +221,7 @@ export class Engine {
   moveStroke(points) {
     if (!this.path) { return; }
     this.queue.push(...this.path.add(points));
+    this.isMoving = true;
     this.render();
   }
 
@@ -229,6 +234,7 @@ export class Engine {
   /** The stroke is finished: { doc, rect } with the new document, or null when it touched nothing. */
   endStroke() {
     if (!this.stroke || !this.path) { return null; }
+    this.gpu.dropTail(this.stroke);
     this.queue.push(...this.path.end());
     if (this.queue.length) { this.drawQueue(); }
     const { stroke, doc } = this;
@@ -265,7 +271,7 @@ export class Engine {
   }
 
   /** How the effects of a layer would look, for the part that is on the screen; drop() afterwards. */
-  look(doc, id) {
+  withLook(doc, id) {
     const layer = d.layerOf(doc, id), under = drawEffects(this.gpu, doc, layer, null, { read: false, seen: this.seen });
     return { doc: d.replaceLayer(doc, { ...layer, under }), drop: () => { for (const s of under.values()) { this.gpu.drop(s); } } };
   }

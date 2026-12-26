@@ -41,10 +41,12 @@ export class Stroke {
     return out;
   }
 
-  /** The rest up to the last point. */
+  /** From where the smooth line ends to the last point: seen while the hand moves, and drawn over again with the next point. */
+  rest() { return !this.last || (this.at.x === this.last.x && this.at.y === this.last.y) ? [] : [piece(this.at, this.last)]; }
+
+  /** The rest up to the last point, for good. */
   end() {
-    if (!this.last || (this.at.x === this.last.x && this.at.y === this.last.y)) { return []; }
-    const out = [piece(this.at, this.last)];
+    const out = this.rest();
     this.at = this.last;
     return out;
   }

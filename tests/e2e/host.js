@@ -1,18 +1,19 @@
 /* The editor inside an app (docs/HOST.md): a small host in Node stands between the browser and the server. It gives the page the property "host", answers /host/ with files of its own
-   and sends events; everything else comes from the server.   NODE_PATH=<folder with playwright-core> node tests/e2e/host.js <address> [--gpu] [--out <folder>] */
+   and sends events; everything else comes from the server.   NODE_PATH=<folder with playwright-core> node tests/e2e/host.js <address> [--gpu] [--out <folder>] [part …]
+   Parts: files, head, tools, side, forms; without a name all of them, each on its own, so several can run beside each other. */
 const http = require('http');
 const { launch, open, checks } = require('./lib');
 
-const args = process.argv.slice(2), gpu = args.includes('--gpu'), base = args.find(a => !a.startsWith('--'));
+const args = process.argv.slice(2), gpu = args.includes('--gpu'), base = args.find(a => a.startsWith('http')), PARTS = ['files', 'head', 'tools', 'side', 'forms'], named = PARTS.filter(p => args.includes(p)), wanted = named.length ? named : PARTS;
 const c = checks();
 
 /** What the "computer" of this host holds. */
 const files = new Map(), asked = [], states = [], clipboard = { png: null };
 /** A place of the program (docs/HOST.md, Places): one folder, and what is saved goes into it; and the settings of the editor. */
 const cloud = { shown: false, kept: [], seen: [] }, settings = { value: null, stamp: '' };
-/** What the page tells of the parts this host draws: "head" with /Editor?native, "tools" as well with /Editor?native=tools, all three with /Editor?native=side. states: every state of the tools; layerPictures: the small ones of
+/** What the page tells of the parts this host draws: "head" with /Editor?native, "tools" as well with /Editor?native=tools, the column with /Editor?native=side, everything with /Editor?native=all. states: every state of the tools; layerPictures: the small ones of
     layers and masks, by their names. */
-const drawn = { menus: null, head: null, tools: null, tool: null, side: null, layers: null, history: null, palette: null, states: [], small: new Map(), layerPictures: new Map(), count: 0 };
+const drawn = { menus: null, head: null, tools: null, tool: null, side: null, layers: null, history: null, palette: null, card: null, values: null, counts: null, dialogs: null, answers: null, states: [], small: new Map(), layerPictures: new Map(), count: 0 };
 let listeners = [], next = null, count = 0, stamps = 0, refused = null;
 const put = (name, bytes) => { const id = `f${++count}`; files.set(id, { id, name, folder: 'Bilder', bytes, stamp: bytes ? `s${++stamps}` : '', preview: null }); return id; };
 const told = id => { const { bytes, preview, ...f } = files.get(id); return { ...f, size: bytes?.length ?? 0 }; };
@@ -63,7 +64,7 @@ const server = http.createServer((req, res) => {
     if (path === '/host/events') { res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' }); res.write(':\n\n'); listeners.push(res); res.on('close', () => { listeners = listeners.filter(r => r !== res); }); return; }
     if (path.startsWith('/host/')) {
       const [what, id, more] = path.slice(6).split('/');
-      const [status, value, headers = {}] = req.headers['x-matpixel'] !== '1' ? [403, { error: 'denied' }] : what === 'files' ? file(req.method, id, more, body, req.headers) : what === 'places' && id ? place(req.method, id, more, new URL(req.url, base).searchParams, body) : what === 'native' ? native(id, more, body) : what === 'edits' ? (cloud.seen.push([id, req.headers['content-type'], body.length]), [200, { name: 'IMG_7 (bearbeitet).jpg', place: 'Sommer', url: null }]) : answers[`${req.method} ${what}`]?.(body) ?? [404, { error: 'failed' }];
+      const [status, value, headers = {}] = req.headers['x-matpixel'] !== '1' ? [403, { error: 'denied' }] : what === 'files' ? file(req.method, id, more, body, req.headers) : what === 'places' && id ? place(req.method, id, more, new URL(req.url, base).searchParams, body) : what === 'native' ? native(id, more, body) : what === 'dialogs' ? shown(id, JSON.parse(body)) : what === 'edits' ? (cloud.seen.push([id, req.headers['content-type'], body.length]), [200, { name: 'IMG_7 (bearbeitet).jpg', place: 'Sommer', url: null }]) : answers[`${req.method} ${what}`]?.(body) ?? [404, { error: 'failed' }];
       const raw = Buffer.isBuffer(value);
       res.writeHead(status, { ...(value === undefined ? {} : { 'Content-Type': raw ? 'application/octet-stream' : 'application/json' }), ...headers });
       res.end(value === undefined ? undefined : raw ? value : JSON.stringify(value));
@@ -71,12 +72,20 @@ const server = http.createServer((req, res) => {
     }
     const answer = await fetch(base + req.url, { headers: { 'Accept-Language': 'de' } }), kind = answer.headers.get('content-type') || '';
     let bytes = Buffer.from(await answer.arrayBuffer());
-    if (path === '/Editor') { bytes = Buffer.from(bytes.toString('utf8').replace(/(<script[^>]*id="mp-config"[^>]*>)([\s\S]*?)(<\/script>)/, (_, a, json, z) => a + JSON.stringify({ ...JSON.parse(json), host: { name: 'MatPixel', os: 'windows', reads: ['heic'], writes: [], ...(req.url.includes('native') ? { native: req.url.includes('native=side') ? ['head', 'tools', 'side'] : req.url.includes('native=tools') ? ['head', 'tools'] : ['head'] } : {}) } }).replaceAll('<', '\\u003c') + z)); }
+    if (path === '/Editor') { bytes = Buffer.from(bytes.toString('utf8').replace(/(<script[^>]*id="mp-config"[^>]*>)([\s\S]*?)(<\/script>)/, (_, a, json, z) => a + JSON.stringify({ ...JSON.parse(json), host: { name: 'MatPixel', os: 'windows', reads: ['heic'], writes: [], ...(req.url.includes('native') ? { native: req.url.includes('native=all') ? ['head', 'tools', 'side', 'values', 'dialogs'] : req.url.includes('native=side') ? ['head', 'tools', 'side'] : req.url.includes('native=tools') ? ['head', 'tools'] : ['head'] } : {}) } }).replaceAll('<', '\\u003c') + z)); }
     const csp = answer.headers.get('content-security-policy');
     res.writeHead(answer.status, { 'Content-Type': kind, ...(csp ? { 'Content-Security-Policy': csp } : {}) });
     res.end(bytes);
   });
 });
+
+/** The dialogs of the app that know its places. */
+function shown(what, body) {
+  asked.push([what, body]);
+  if (what === 'link') { return [204]; }
+  if (what === 'open') { return [200, next ? [told(next)] : []]; }
+  return [200, told(put(`${body.name}.matpixel`, null))];
+}
 
 function native(what, id, body) {
   drawn.count++;
@@ -84,7 +93,7 @@ function native(what, id, body) {
   return [204];
 }
 
-const wait = async (test, what, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end;) { if (await test()) { return c.ok(true, what); } await new Promise(r => setTimeout(r, 50)); } return c.ok(false, what); };
+const wait = async (test, what, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end;) { if (await test()) { return c.ok(true, what); } await new Promise(r => setTimeout(r, 50)); } return c.ok(false, what); };
 
 /** The app draws the tools as well: the tools, their options, the colours, the zoom. */
 async function tools(browser, url) {
@@ -186,6 +195,63 @@ async function side(browser, url) {
   await context.close().catch(() => {});
 }
 
+/** The app draws the values and the dialogs as well: no card, no dialog of the page is left. */
+async function forms(browser, url) {
+  Object.assign(drawn, { head: null, tool: null, side: null, layers: null, history: null });
+  const { context, page, problems } = await open(browser, url + '?native=all', { viewport: { width: 1000, height: 700 } });
+  let n = 0;
+  const order = (name, data) => { send(name, { ...data, n: ++n }); return wait(() => drawn.tool.n >= n, `${name} ${data.key || data.button} ${data.value ?? ''}`); }, run = id => send('run', { id });
+  const value = (key, x, live = false) => order('value', { form: drawn.card.id, key, value: x, live }), press = button => order('press', { form: drawn.card.id, button }), steps = () => drawn.history.steps.length, field = (form, key) => form.fields.find(f => f.key === key);
+  const top = () => drawn.dialogs.dialogs.at(-1), there = () => drawn.answers.answers.at(-1), say = (key, x) => order('value', { form: top().id, key, value: x, live: false }), answer = button => order('press', { form: top().id, button }), up = (title, count = 1) => wait(() => drawn.dialogs?.dialogs.length === count && top().title === title && drawn.answers.answers.length === count, title), gone = () => wait(() => !drawn.dialogs.dialogs.length && !drawn.head.typing, 'and is gone');
+  const picture = (name, width = 400, height = 300) => page.evaluate(o => matpixel.create({ ...o, background: { r: 200, g: 30, b: 60 } }), { name, width, height }), pixel = () => page.evaluate(() => [...matpixel.engine.pixel(5, 5)]);
+  page.setDefaultTimeout(12000); await page.waitForSelector('#mp-editor[data-ready]'); await wait(() => drawn.side && drawn.tool && drawn.dialogs, 'the page is there'); c.equal([drawn.card, drawn.values, drawn.dialogs], [null, null, { dialogs: [] }], 'and asks for nothing');
+
+  // a new picture
+  run('new'); await up('Neues Bild'); c.equal([drawn.head.typing, top().kind, top().buttons.map(b => [b.id, b.look]), top().fields.map(f => f.kind)], ['dialog', 'dialog', [['ok', 'main'], ['cancel', null]], ['sizes', 'number', 'number', 'choice', 'text']], 'as a form'); await say('size', '1080x1080'); c.equal([there().values.width, there().values.height], [1080, 1080], 'one value brings others along');
+  await say('width', 320.4); await say('height', 200); await say('background', 'nothing'); await say('constructor', 1); c.equal([there().values.size, there().values.background, await page.locator('dialog[open], .mp-card').count()], ['320.4x200', 'white', 0], 'what makes no sense changes nothing');
+  await answer('ok'); await wait(() => there()?.problem, 'half a pixel is a problem'); c.ok(!there().busy && top(), 'and the question stays'); await say('width', 320); await say('name', 'Eins'); run('new'); send('new'); await page.waitForTimeout(200); c.equal(drawn.dialogs.dialogs.length, 1, 'one question is enough'); await answer('ok'); await gone(); await wait(() => drawn.head.pictures[0]?.name === 'Eins', 'the picture is there');
+
+  // the values of an adjustment
+  run('adjustLight'); await wait(() => drawn.card?.kind === 'adjust' && drawn.values?.id === drawn.card.id, 'an adjustment'); c.equal([drawn.card.fields.map(f => [f.kind, f.key, f.min, f.max, f.signed]), drawn.card.buttons], [[['slider', 'brightness', -100, 100, true], ['slider', 'contrast', -100, 100, true]], [{ id: 'reset', text: 'Zurücksetzen', look: null }]], 'with its values');
+  const before = steps(); for (const x of [10, 30, 50]) { await value('brightness', x, true); } c.equal([steps(), drawn.values.values.brightness], [before, 50], 'while it moves nothing is kept'); await press('drop'); c.equal(drawn.values.values.brightness, 0, 'a hand that lets go without a value takes it back'); await value('brightness', 500); c.equal([steps(), drawn.values.values.brightness], [before + 1, 100], 'its end is one step, in its limits');
+  await value('contrast', 'x'); await order('value', { form: 'f0', key: 'contrast', value: 5, live: false }); c.equal([steps(), drawn.values.values.contrast], [before + 1, 0], 'nonsense and an old form change nothing'); await press('reset'); c.equal(drawn.values.values.brightness, 0, 'from the beginning'); await press('close'); await wait(() => drawn.card === null && drawn.values === null, 'closed'); run('layerValues'); await wait(() => drawn.card, 'and back');
+  run('adjustLevels'); await wait(() => drawn.counts?.id === drawn.card?.id && drawn.card.fields[0].kind === 'histogram', 'levels count the picture'); c.equal([drawn.counts.heights.red.length, Math.max(...drawn.counts.heights.red.slice(1)), drawn.counts.heights.red[255]], [256, 100, 100], 'every value of it'); c.equal([field(drawn.card, 'gamma').digits, field(drawn.card, 'gamma').step], [2, 0.01], 'some values have decimals');
+  run('adjustCurves'); await wait(() => drawn.card?.fields[0].kind === 'curve', 'curves'); const was = steps(); await value('curve', { channel: 'red', points: [[0, 0], [100, 180], [255, 255]] }, true); c.equal(drawn.values.values.curve.red[1], [100, 180], 'a point'); await value('curve', { channel: 'red', points: [[0, 0], [100, 10], [255, 255]] }); c.equal([steps(), drawn.values.values.curve.all], [was + 1, [[0, 0], [255, 255]]], 'of one colour is one step');
+  await value('curve', { channel: 'nobody', points: [] }); await value('curve', { channel: 'red', points: [['a', 1]] }); c.ok(drawn.values.values.curve.red.every(p => p.every(Number.isFinite)), 'a broken curve is mended');
+
+  // effects, a filling, a filter
+  await order('layer', { id: drawn.layers.rows.at(-1).id, act: 'effects' }); await wait(() => drawn.card.kind === 'effects', 'effects'); c.ok(drawn.values.hidden.includes('shadow.blur') && drawn.values.values.shadow === false, 'nothing is on'); await value('shadow.blur', 3); c.ok(!drawn.values.values.shadow, 'a hidden value does not listen');
+  await value('shadow', true); c.ok(!drawn.values.hidden.includes('shadow.blur'), 'a switch shows its values'); await value('shadow.blur', 33, true); await value('shadow.blur', 34); await value('shadow.colour', '#ff0000'); await value('shadow.colour', 'red'); c.equal([drawn.values.values['shadow.blur'], drawn.values.values['shadow.colour']], [34, '#ff0000'], 'and they change');
+  run('noise'); await wait(() => drawn.card.kind === 'filter' && page.evaluate(() => !!matpixel.session), 'a filter waits'); c.equal([drawn.card.buttons.map(b => b.id), field(drawn.card, 'mono').kind], [['apply', 'cancel'], 'toggle'], 'for a word'); await value('mono', false); await value('amount', 60, true); const now = steps(); await press('apply'); await wait(() => !drawn.card && steps() === now + 1, 'applied'); run('blur'); await wait(() => drawn.card, 'another one'); await press('cancel'); await wait(() => !drawn.card && steps() === now + 1, 'taken back'); run('blur'); await wait(() => drawn.card, 'once more'); await press('close'); await wait(() => !drawn.card && page.evaluate(() => !matpixel.session), 'the cross takes it back too');
+  run('addFill'); await wait(() => drawn.card?.kind === 'fill', 'a filling').catch(() => {}); if (drawn.card) { c.equal(drawn.values.hidden, ['b', 'angle'], 'of one colour'); await value('kind', 'linear'); c.equal(drawn.values.hidden, [], 'or two'); await value('angle', 45); c.equal(drawn.values.values.angle, 45, 'in a direction'); }
+
+  // names, sizes, a soft edge, export
+  await order('layer', { id: drawn.layers.rows[0].id, act: 'activate' }); await order('layer', { id: drawn.layers.rows[0].id, act: 'name' }); await up('Ebene umbenennen'); await say('text', 'Himmel'); await answer('ok'); await gone(); await wait(() => drawn.layers.rows[0].name === 'Himmel', 'another name');
+  run('imageSize'); await up('Bildgröße'); await say('width', 160); c.equal(there().values.height, 100, 'the sides stay together'); await say('percent', '200'); c.equal([there().values.width, there().values.share.includes('200')], [640, true], 'twice as large, in words too'); await say('keep', false); await say('height', 7); c.equal(there().values.width, 640, 'or not together'); await answer('cancel'); await gone();
+  run('canvasSize'); await up('Leinwandgröße'); c.equal(field(top(), 'at').options.length, 9, 'nine places'); await say('width', 500); await say('at', '0'); await answer('ok'); await gone(); await wait(() => page.evaluate(() => matpixel.doc.width === 500), 'a larger canvas');
+  run('selectAll'); run('feather'); await up('Weiche Kante'); await say('radius', 900); c.equal(there().values.radius, 250, 'a number in its limits'); await answer('cancel'); await gone();
+  run('export'); await up('Bild exportieren'); await say('type', 'jpg'); c.equal(there().hidden, [], 'a JPG has a quality'); await say('type', 'png'); c.equal(there().hidden, ['quality'], 'a PNG has none'); await say('name', 'Fertig'); await answer('ok'); await gone(); await wait(() => [...files.values()].some(f => f.name === 'Fertig.png' && f.bytes), 'exported');
+  run('shortcuts'); await up('Tastenkürzel'); c.equal([top().buttons.map(b => b.id), top().fields[0].kind], [['cancel'], 'keys'], 'the keys'); c.ok(top().fields[0].groups.every(g => g.text && g.rows.every(r => r.text && r.keys)), 'all in words'); await answer('ok'); c.ok(top(), 'with a cross only'); await answer('cancel'); await gone();
+
+  // the dialogs with the places are those of the app; closing asks, and saving asks again
+  asked.length = 0; run('save'); await wait(() => [...files.values()].some(f => f.name === 'Eins.matpixel' && f.bytes), 'saved where the app said'); c.equal(asked.find(a => a[0] === 'save-as'), ['save-as', { name: 'Eins', links: false, computer: true }], 'it was asked for the name'); const own = [...files.values()].find(f => f.name === 'Eins.matpixel'); await wait(() => !drawn.head.pictures[0].unsaved, 'nothing is unsaved');
+  run('addLayer'); await wait(() => drawn.head.pictures[0].unsaved, 'a change'); own.stamp = 'other'; send('picture', { id: drawn.head.active, close: true }); await up('Bild schließen'); const first = top().id; await answer('ok'); await wait(() => drawn.dialogs.dialogs.length === 2, 'the file has changed: a question above the question'); c.equal([top().buttons[0].look, there().busy, drawn.answers.answers[0].busy], ['danger', false, true], 'the first one waits');
+  await order('press', { form: first, button: 'cancel' }); c.equal(drawn.dialogs.dialogs.length, 2, 'only the last one listens'); await answer('cancel'); await up('Bild schließen'); await wait(() => !there().busy, 'the first one goes on'); await answer('other'); await gone(); await wait(() => drawn.head.pictures.length === 0, 'closed without saving');
+  asked.length = 0; await page.evaluate(() => {}); next = put('Rot.png', Buffer.from(own.bytes)); files.get(next).name = 'Zwei.matpixel'; send('browse', { place: 'c1' }); await wait(() => drawn.head.pictures.length === 1, 'a file of the dialog of the app'); c.equal(asked.find(a => a[0] === 'open'), ['open', { asLayer: false, place: 'c1' }], 'at its place'); next = null; run('open'); await page.waitForTimeout(200); c.equal(drawn.head.pictures.length, 1, 'nothing chosen, nothing opened');
+
+  // a pen the browser takes for a mouse: the app says how hard it presses
+  await picture('Stift', 600, 300); await wait(() => drawn.head.pictures.length === 2, 'a picture to draw on'); await order('tool', { id: 'brush' }); await order('set', { tool: 'brush', key: 'size', value: 60, live: false }); await order('set', { tool: 'brush', key: 'hardness', value: 1, live: false }); await order('paint', { id: 'fore', colour: '#000000' });
+  const at = (x, y) => page.evaluate(([a, b]) => { const r = document.querySelector('.mp-canvas').getBoundingClientRect(), v = matpixel.engine.view, z = document.querySelector('.mp-canvas').width / r.width; return { x: r.left + (v.x + a * v.z) / z, y: r.top + (v.y + b * v.z) / z }; }, [x, y]);
+  const width = x => page.evaluate(async a => { await matpixel.engine.prepare?.(matpixel.doc); let k = 0; for (let y = 0; y < 300; y++) { if (matpixel.engine.pixel(a, y)[0] < 100) { k++; } } return k; }, x);
+  const line = async (y, press) => { const from = await at(60, y), to = await at(540, y); await page.evaluate(p => matpixel.takePen(p), press[0]); await page.mouse.move(from.x, from.y); await page.mouse.down(); for (let i = 1; i <= 20; i++) { await page.evaluate(p => matpixel.takePen(p), press[Math.min(press.length - 1, Math.floor(i / 21 * press.length))]); await page.mouse.move(from.x + (to.x - from.x) * i / 20, from.y); } await page.mouse.up(); await page.waitForFunction(() => !matpixel.busy); };
+  await line(80, [0.1, 0.5, 1]); const thin = await width(80), wide = await width(500); c.ok(thin < wide / 2 && wide > 40, `the line grows with the pressure: ${thin} and ${wide}`);
+  await page.evaluate(() => matpixel.undo?.()); await page.evaluate(() => matpixel.takePen(null)); await line(220, [null]); c.ok(await width(80) > 40 || await width(500) > 40, 'a mouse has none');
+
+  run('new'); await up('Neues Bild'); Object.assign(drawn, { dialogs: null, tool: null }); await page.reload(); await wait(() => drawn.dialogs?.dialogs.length === 0 && drawn.tool?.n === 0, 'a page that begins again asks nothing');
+  c.equal(problems.filter(p => !/409/.test(p)), [], 'no errors of the page without cards and dialogs');
+  await context.close().catch(() => {});
+}
+
 /** The app draws the head itself: menus, open pictures, saving, export. */
 async function head(browser, url) {
   const { context, page, problems } = await open(browser, url + '?native', { viewport: { width: 1280, height: 800 } }), off = id => drawn.head.off.includes(id), run = id => send('run', { id });
@@ -229,9 +295,9 @@ async function head(browser, url) {
   await context.close().catch(() => {});
 }
 
-(async () => {
-  await new Promise(done => server.listen(0, '127.0.0.1', done));
-  const browser = await launch({ gpu }), url = `http://127.0.0.1:${server.address().port}/Editor`, { context, page, problems } = await open(browser, url);
+/** The files, the places, the settings and the events; the page draws everything itself. */
+async function whole(browser, url) {
+  const { context, page, problems } = await open(browser, url);
   page.setDefaultTimeout(12000);
   const ready = () => page.waitForSelector('#mp-editor[data-ready]'), idle = () => page.waitForFunction(() => matpixel.doc && !matpixel.busy && matpixel.engine.doc === matpixel.doc), unsaved = () => page.evaluate(() => matpixel.isUnsaved(matpixel.picture));
   const fill = colour => page.evaluate(async hex => { const { edit, colour: col } = { edit: await import(new URL('/js/pixel/ui/edit.js', location).href), colour: await import(new URL('/js/pixel/core/color.js', location).href) }; matpixel.setColour('fore', col.fromHex(hex)); await edit.fillWith(matpixel); }, colour).then(idle);
@@ -302,9 +368,17 @@ async function head(browser, url) {
   } catch (e) { c.ok(false, `stopped: ${e.message.split('\n')[0]} (${/host\.js:(\d+)/.exec(e.stack)?.[1]})`); }
   c.equal(problems.filter(p => !/409|401/.test(p)), [], 'no errors of the page'); c.equal(drawn.count, 0, 'an app that draws nothing hears nothing of it');
   await context.close().catch(() => {});
-  try { await head(browser, url); } catch (e) { c.ok(false, `the head stopped: ${e.message.split('\n')[0]} (${/host\.js:(\d+)/.exec(e.stack)?.[1]})`); }
-  try { await tools(browser, url); } catch (e) { c.ok(false, `the tools stopped: ${e.message.split('\n')[0]} (${/host\.js:(\d+)/.exec(e.stack)?.[1]})`); }
-  try { await side(browser, url); } catch (e) { c.ok(false, `the column stopped: ${e.message.split('\n')[0]} (${/host\.js:(\d+)/.exec(e.stack)?.[1]})`); }
+}
+
+(async () => {
+  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  const browser = await launch({ gpu }), url = `http://127.0.0.1:${server.address().port}/Editor`, run = { files: whole, head, tools, side, forms };
+  for (const name of wanted) {
+    const began = Date.now();
+    try { await run[name](browser, url); } catch (e) { c.ok(false, `${name} stopped: ${e.message.split('\n')[0]} (${/host\.js:(\d+)/.exec(e.stack)?.[1]})`); }
+    for (const left of browser.contexts()) { await left.close().catch(() => {}); }   // of a part that stopped: a second page would hear the events too
+    console.log(`${name} ${((Date.now() - began) / 1000).toFixed(1)} s`);
+  }
   await browser.close().catch(() => {}); listeners.forEach(r => r.end()); server.close(); server.closeAllConnections?.();
   c.done('host');
 })();

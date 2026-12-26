@@ -63,20 +63,21 @@ effects (shadow, glow, outline) and the tiles they make, `mask` the mask `{ tile
 | `app.js` | `App` = everything the window can do to a picture, and what is chosen. It emits `pictures`, `document`, `view`, `tool`, `colour`, `setting`, `session`, `saving`, `busy`, `panels`, `layout`, `card`, `shown`, `sheet`, `changed`, `closed`, `files`, `places`, `settings`; the parts listen. `window.matpixel` is this object (tests) |
 | `edit.js` | what one can do to the picture: selection, clipboard, layers, masks, effects, sizes. Every function makes one step of the history |
 | `tools/` | one file per family of tools; `index.js` says what a tool is |
-| `overlay.js`, `context.js`, `card.js` | what tools draw above the picture (frames, handles), the short bar at what is chosen, the card with the values of an adjustment or effect |
+| `overlay.js`, `context.js` | what tools draw above the picture (frames, handles), the short bar at what is chosen |
+| `form.js`, `values.js`, `card.js` | what a card or a dialog asks for, as data, and how the page draws its fields; the values of an adjustment, the effects, a filling, a filter; the card that shows them |
 | `options.js` | the bar with the settings of the tool. What is in it is data (`toolOptions`), for this bar and for the one an app draws; how a slider becomes a value is in `core/scale.js` |
 | `save.js` | open, save, save as, export, clipboard. Where a picture is kept: `{ kind: 'host' }`, `{ kind: 'web' }` (My pictures), `{ kind: 'handle' }` or nowhere; giving a photo back to the app it came from (`give`); the addresses `/Editor#picture=` and `#edit=` |
 | `service.js`, `places.js` | the requests of `docs/HOST.md` to whoever answers them (the app around the editor or the MatPixel server), and the places one can open from and save to: My pictures, MatCloud, MatPhoto, a folder. Without an account and without an app there is none, and everything goes through the dialogs of the system |
 | `browse.js`, `share.js` | the dialogs for opening and saving at a place, and the link to view |
 | `sync.js` | brushes, colours and the arrangement are the same on every computer: what changed goes away after 2.5 s, what another computer changed arrives with a new stamp. Taking it over is not a change: only what differs from what the server has is sent (`known`) |
 | `host.js` | the app around the editor (MatPixel Desktop), `docs/HOST.md`. In a browser `app.host` is null |
-| `native.js`, `native-tools.js`, `native-side.js` | the parts of the window the app around the editor draws itself, the header, the tools with their options, colour with layers and history: send what they show, do what somebody chose there |
+| `native.js`, `native-tools.js`, `native-side.js`, `native-forms.js` | the parts of the window the app around the editor draws itself, the header, the tools with their options, colour with layers and history, the values and the dialogs: send what they show, do what somebody chose there |
 | `fonts.js` | the fonts of the text tool and those of this computer |
 | `commands.js` | every command once: text, icon, keys, when it can run, what it does. The menu, the buttons, the keyboard and the list of shortcuts read it |
 | `bars.js` | the header (file, pictures, zoom, export), the tools, the start card |
 | `colour.js`, `layers.js` | the panels: wheel, hex, colours of the picture; layers and history |
 | `menus.js` | what is in the menus: one list for the menu of the header and for the menus of an app |
-| `menu.js`, `dialog.js`, `dialogs.js`, `dom.js`, `theme.js`, `texts.js` | the menu, the dialogs (on MatUi), small helpers, light and dark |
+| `menu.js`, `dialog.js`, `dialogs.js`, `dom.js`, `theme.js`, `texts.js` | the menu, how a form asks as a dialog (on MatUi, or in the app around the editor) and the dialogs themselves, small helpers, light and dark |
 | `pointer.js`, `keys.js` | mouse, pen, fingers; the keyboard |
 | `drafts.js` | the open pictures in the browser (IndexedDB `matpixel`): written 0.9 s after a change, back after a reload or a crash. A picture belongs to one window |
 | `claims.js` | which window has which picture: Web Locks, and over plain HTTP, where they do not exist, the windows ask each other (`BroadcastChannel`). A window that was asleep and lost its picture goes on with a copy |

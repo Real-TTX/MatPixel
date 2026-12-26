@@ -1,6 +1,6 @@
 /* A link to look at a picture (docs/HOST.md, "links"): whoever has it sees the picture as it was saved last. */
 import { el, icon } from './dom.js';
-import { dialog, field } from './dialog.js';
+import { dialog, field, whileAsking } from './dialog.js';
 import { language, t } from './texts.js';
 import { save } from './save.js';
 
@@ -15,6 +15,7 @@ export async function share(app) {
     if (!await save(app, { ask: !there, only: p => p.links, computer: false }) || !places.linkable(picture.file)) { return; }
   }
   const { file } = picture;
+  if (app.host?.draws('dialogs')) { await whileAsking(app, () => app.host.share(file)).catch(e => MatUi.toast(wrong(e), { tone: 'danger' })); return; }
   let link;
   try { link = await places.link(file); } catch (e) { MatUi.toast(wrong(e), { tone: 'danger' }); return; }
 

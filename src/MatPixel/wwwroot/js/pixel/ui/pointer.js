@@ -1,10 +1,12 @@
 /* The pointer on the canvas: moving and zooming the picture, picking a colour, the ring that shows the size of the brush. What else happens is up to the tool (tools/index.js).
    Mouse: left and right belong to the tool, middle or Space moves, Alt picks (with the brushes), the wheel moves and zooms with Ctrl.
-   Pen: like the mouse, with its pressure. Fingers: one is for the tool (it moves once a pen was used), two move and zoom. */
+   Pen: like the mouse, with its pressure, and the other end of it wipes out. A browser that takes it for a mouse (WebKit on a Mac) gets the pressure from the app around the editor (app.pen,
+   docs/HOST.md, "A pen on a Mac"). Fingers: one is for the tool (it moves once a pen was used), two move and zoom. */
 import { el } from './dom.js';
 import { toHex } from '../core/color.js';
 import * as v from '../core/view.js';
 import { isTyping } from './keys.js';
+import { isAsking } from './dialog.js';
 
 const RING_LEAST = 5;   // CSS pixels: a smaller brush shows a cross instead of a ring
 
@@ -18,7 +20,15 @@ export function startPointer(app, canvas, state, tools) {
 
   const tool = () => tools[app.tool];
   const place = e => { const r = canvas.getBoundingClientRect(), z = canvas.width / r.width; return { x: (e.clientX - r.left) * z, y: (e.clientY - r.top) * z }; };
-  const point = e => { const p = place(e); const q = v.toPicture(engine.view, p.x, p.y); return e.pointerType === 'pen' ? { ...q, pressure: e.pressure } : q; };
+  const isPen = e => e.pointerType === 'pen' || !!(app.pen && e.pointerType === 'mouse');
+  const point = e => { const p = place(e); const q = v.toPicture(engine.view, p.x, p.y); return isPen(e) ? { ...q, pressure: e.pointerType === 'pen' ? e.pressure : app.pen.pressure } : q; };
+  /** The points of one event. The app says the pressure once for all of them: it grows from the last one to this. */
+  let pressed = 0;
+  const points = e => {
+    const events = e.getCoalescedEvents?.() || [], all = (events.length ? events : [e]).map(point);
+    if (app.pen && e.pointerType === 'mouse') { const from = pressed; pressed = app.pen.pressure; all.forEach((p, i) => { p.pressure = from + (pressed - from) * (i + 1) / all.length; }); }
+    return all;
+  };
   /** How wide the brush is on the screen, in CSS pixels. */
   const width = () => app.settings.size * engine.view.z * canvas.clientWidth / canvas.width;
   function acting(now) { act = now; if (state.acting !== !!now) { state.acting = !!now; app.emit('acting'); } }
@@ -73,7 +83,7 @@ export function startPointer(app, canvas, state, tools) {
     state.touch = e.pointerType === 'touch';
     delete canvas.dataset.keys;
     canvas.focus({ preventScroll: true });
-    if (!app.doc) { return; }
+    if (!app.doc || isAsking()) { return; }
     e.preventDefault();
     try { canvas.setPointerCapture(e.pointerId); } catch { /* a pointer that is already gone */ }
     if (e.pointerType === 'pen') { penSeen = true; }
@@ -83,8 +93,11 @@ export function startPointer(app, canvas, state, tools) {
       if (fingers.size > 2) { return; }
     }
     if (act) { return; }
-    const moves = e.button === 1 || space || app.tool === 'hand' || (e.pointerType === 'touch' && penSeen), now = tool();
-    if (moves) { acting({ kind: 'pan', id: e.pointerId, ...place(e) }); } else if (e.button === 0 || e.button === 2) {
+    pressed = app.pen?.pressure ?? 0;
+    // the other end of a pen
+    const wipes = (e.button === 5 || (e.button === 0 && isPen(e) && app.pen?.wipes)) && !!app.settings;
+    const moves = e.button === 1 || space || app.tool === 'hand' || (e.pointerType === 'touch' && penSeen), now = wipes ? tools.eraser : tool();
+    if (wipes && !space && !app.session) { if (now.down(e, point(e)) !== false) { acting({ kind: 'tool', tool: now, id: e.pointerId }); } } else if (moves) { acting({ kind: 'pan', id: e.pointerId, ...place(e) }); } else if (e.button === 0 || e.button === 2) {
       if (app.tool === 'pipette' || (e.altKey && now.picks)) { acting({ kind: 'pick', id: e.pointerId, back: e.button === 2 }); pick(e); } else if (app.session || engine.doc === app.doc) {
         // the tool says no: there is nothing to follow
         if (now.down && now.down(e, point(e)) !== false) { acting({ kind: 'tool', tool: now, id: e.pointerId }); veil(e); }
@@ -103,8 +116,7 @@ export function startPointer(app, canvas, state, tools) {
       Object.assign(act, now);
     } else if (act && act.id === e.pointerId) {
       if (act.kind === 'tool') {
-        const events = e.getCoalescedEvents?.() || [];
-        if (act.tool.move?.(e, (events.length ? events : [e]).map(point)) === false) { acting(null); } else { veil(e); }
+        if (act.tool.move?.(e, points(e)) === false) { acting(null); } else { veil(e); }
       }
       if (act?.kind === 'pick') { pick(e); }
       if (act?.kind === 'pan') { const p = place(e); app.setView(v.panBy(engine.view, p.x - act.x, p.y - act.y)); act.x = p.x; act.y = p.y; }
@@ -141,7 +153,7 @@ export function startPointer(app, canvas, state, tools) {
 
   document.addEventListener('keyup', e => { if (e.key === 'Tab' && document.activeElement === canvas) { canvas.dataset.keys = ''; } });
   document.addEventListener('keydown', e => {
-    if (e.code === 'Space' && !isTyping(e.target) && !document.querySelector('dialog[open], .mp-menu') && !e.target.closest('button, a')) { e.preventDefault(); space = true; show(); }
+    if (e.code === 'Space' && !isTyping(e.target) && !isAsking() && !document.querySelector('.mp-menu') && !e.target.closest('button, a')) { e.preventDefault(); space = true; show(); }
     if ((e.key === 'Alt' || e.key === 'Shift') && over) { show({ ...pickOf(over), altKey: e.altKey, shiftKey: e.shiftKey }); }
     if (e.key === 'Escape' && act?.kind === 'tool') { e.preventDefault(); stop(true); }
   });

@@ -57,6 +57,8 @@ export class App {
     this.picture = null;
     this.busy = 0;
     this.saving = 'none';
+    /** What the app around the editor says of a pen the browser takes for a mouse: { pressure, wipes }, else null. */
+    this.pen = null;
     this.panels = true;
     this.floating = false;     // the bars: at the edges like in the other Mat apps, or floating above the picture
     this.tool = 'brush';
@@ -335,6 +337,9 @@ export class App {
     try { localStorage.setItem(LAYOUT, floating ? 'floating' : 'docked'); } catch { /* private window */ }
     this.emit('layout'); this.emit('settings');
   }
+
+  /** Called by the app around the editor (docs/HOST.md, "A pen on a Mac") before the browser hears of the same movement. pressure: 0 to 1, null when it is a mouse again. */
+  takePen(pressure, wipes = false) { this.pen = Number.isFinite(pressure) ? { pressure: Math.max(0, Math.min(1, pressure)), wipes: wipes === true } : null; }
 
   setPanels(shown) { this.panels = shown; this.emit('panels'); }
 

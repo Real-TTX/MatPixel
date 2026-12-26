@@ -316,6 +316,7 @@ const parts = {
     // effects of a layer
     await run(page, 'addLayer'); await colour(page, 250, 250, 250); await use(page, 'select', { form: 'rect' }); await stroke(page, [[200, 200], [400, 400]]); await run(page, 'fillFore'); await run(page, 'deselect');
     await page.click('.mp-side [data-command=effects]'); await page.locator('.mp-effect .mat-switch').first().click(); await idle(page); const shade = await pixel(page, 402, 406); c.ok(shade[0] < 95, `a shadow (${shade})`);
+    const strong = page.locator('.mp-effect').first().locator('.mat-range').last(); await strong.evaluate(r => { r.value = r.max; r.dispatchEvent(new Event('input')); }); await page.waitForTimeout(200); c.ok((await pixel(page, 402, 406))[0] < shade[0] - 10, 'and stronger while its slider moves'); await strong.evaluate((r, v) => { r.value = v; r.dispatchEvent(new Event('change')); }, 0.5); await idle(page); c.equal(await pixel(page, 402, 406), shade, 'its end counts');
     await page.waitForTimeout(100); await shot(page, 'effects'); c.ok(await page.locator('.mp-layer.is-active .mp-layer__sign').first().isVisible(), 'the row shows that there are effects'); await page.locator('.mp-card__head .mp-btn').click();
     // filters: a look first, then "Apply"
     const steps = (await state(page)).steps, sharp = await pixel(page, 201, 300); await run(page, 'blur'); await page.waitForTimeout(200); await shot(page, 'filter'); const blurred = await pixel(page, 201, 300);
