@@ -82,6 +82,7 @@ export function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
 }
 
+const asking = new Map();      // the files there is a question about → what they are now
 const overwrite = name => MatUi.confirm(t('Js.Save.Changed', name), { title: t('Js.Cmd.Save'), ok: t('Js.Save.Overwrite'), danger: true });
 
 /** Where a new file goes, or null when somebody changed their mind; { kind: 'download' } when the browser has no better way. where: { only, computer } of browse.js. */
@@ -108,7 +109,11 @@ async function write(app, file, blob, force = false) {
   if (isKept(file)) {
     try { return await app.places.write(file, blob, { force }); } catch (e) {
       if (e.message !== 'changed') { throw e; }
-      return await overwrite(file.name) ? write(app, file, blob, true) : undefined;
+      // the app may tell the page of the same change now: this question is the answer to it
+      asking.set(file.id, file.stamp);
+      let yes;
+      try { yes = await overwrite(file.name); } finally { asking.delete(file.id); }
+      return yes ? write(app, file, blob, true) : undefined;
     }
   }
   const { handle, stamp } = file;
@@ -182,7 +187,6 @@ export async function give(app, picture = app.picture) {
   }
 }
 
-const asking = new Map();      // the files there is a question about → what they are now
 
 /** Somebody else changed a file that is open here (another computer on the NAS): asks whether to take what it has now. */
 export async function reload(app, { id, name, stamp }) {

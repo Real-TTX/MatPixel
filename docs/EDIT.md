@@ -55,6 +55,8 @@ MatPhoto Desktop starts MatPixel Desktop with one file, as if somebody had opene
 ```
 
 - Every name of a file is a name inside the folder, never a path.
+- `fileName` is the name the photo has in MatPhoto. It also decides about the copy: a JPEG, but a PNG when `fileName` ends in `.png` or something in the picture is transparent (and `saves` has "png").
+  The file in the folder may be a PNG all the same: a raw photo comes as `photo.png` and goes back as a JPEG.
 - **How MatPhoto finds MatPixel:** Windows: `InstallLocation` in `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\MatPixel`, there `MatPixel.exe`, started with the path of `order.mpedit` as its only argument.
   macOS: the app with the id `info.schmoldt.matpixel.desktop` (`/usr/bin/open -b info.schmoldt.matpixel.desktop <order.mpedit>`). A MatPixel that runs already takes the order over. Versions before **0.2.0** do not know orders.
 - MatPixel writes the result into a new file beside it and puts that in its place at the end, then `result.json` in the same way. Saving once more writes both again.

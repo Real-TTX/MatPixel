@@ -142,7 +142,8 @@ const wait = async (test, what, ms = 15000) => { for (const end = Date.now() + m
     await page.evaluate(id => matpixel.select(matpixel.pictures.find(p => p.file?.id === id)), own.id); await idle();
     c.equal(await pixel(), [230, 120, 0, 255], 'the last colour is there after a restart'); c.ok(await unsaved(), 'and still unsaved');
     // a file changed meanwhile is not simply replaced
-    await page.keyboard.press('Control+s'); await page.locator('dialog[open]').waitFor(); c.ok(own.bytes === mine || own.bytes.equals(mine), 'the file of somebody else is still there'); await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+s'); await page.locator('dialog[open]').waitFor(); c.ok(own.bytes === mine || own.bytes.equals(mine), 'the file of somebody else is still there');
+    send('changed', { file: told(own.id) }); await page.waitForTimeout(500); c.equal(await page.locator('dialog[open]').count(), 1, 'and one question about it, not two'); await page.keyboard.press('Escape');
   } catch (e) { c.ok(false, `stopped: ${e.message.split('\n')[0]} (${/host\.js:(\d+)/.exec(e.stack)?.[1]})`); }
   c.equal(problems.filter(p => !/409|401/.test(p)), [], 'no errors of the page');
   await context.close().catch(() => {}); await browser.close().catch(() => {}); listeners.forEach(r => r.end()); server.close(); server.closeAllConnections?.();
