@@ -97,7 +97,7 @@ The words come in the language of the page, the icons are names of its two sprit
 | `PUT /host/native/pictures/{id}` | a small picture of an open one as a PNG, at most 144 px; sent again a moment after the picture changed |
 
 All of them are answered with 204. What somebody chooses goes back as an event: `run` `{ "id": "undo" }` for an item, `picture` `{ "id": "4f…", "close": false }` for an open picture. They count at once or not at all: the app
-does not keep them for a page that is not there yet. While `typing` is not `null`, undo, redo, cut, copy, paste and select all belong to the field: the app sends them to it the way the system does.
+does not keep them for a page that is not there yet. The menu bar of a Mac leaves a field its keys: while `typing` is not `null`, undo, redo, cut, copy, paste and select all mean the text there, and the app sends them to it the way the system does. Everything else is a `run`.
 After a click on its own part the app gives the keyboard back to the page.
 
 ## Events of the app
