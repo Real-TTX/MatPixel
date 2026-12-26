@@ -67,7 +67,7 @@ effects (shadow, glow, outline) and the tiles they make, `mask` the mask `{ tile
 | `save.js` | open, save, save as, export, clipboard. Where a picture is kept: `{ kind: 'host' }`, `{ kind: 'web' }` (My pictures), `{ kind: 'handle' }` or nowhere; giving a photo back to the app it came from (`give`); the addresses `/Editor#picture=` and `#edit=` |
 | `service.js`, `places.js` | the requests of `docs/HOST.md` to whoever answers them (the app around the editor or the MatPixel server), and the places one can open from and save to: My pictures, MatCloud, MatPhoto, a folder. Without an account and without an app there is none, and everything goes through the dialogs of the system |
 | `browse.js`, `share.js` | the dialogs for opening and saving at a place, and the link to view |
-| `sync.js` | brushes, colours and the arrangement are the same on every computer: what changed goes away after 2.5 s, what another computer changed arrives with a new stamp |
+| `sync.js` | brushes, colours and the arrangement are the same on every computer: what changed goes away after 2.5 s, what another computer changed arrives with a new stamp. Taking it over is not a change: only what differs from what the server has is sent (`known`) |
 | `host.js` | the app around the editor (MatPixel Desktop), `docs/HOST.md`. In a browser `app.host` is null |
 | `fonts.js` | the fonts of the text tool and those of this computer |
 | `commands.js` | every command once: text, icon, keys, when it can run, what it does. The menu, the buttons, the keyboard and the list of shortcuts read it |

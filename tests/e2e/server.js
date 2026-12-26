@@ -91,10 +91,17 @@ const PERSON = { email: 'admin@example.com', password: 'Start12345' };
     await a.page.keyboard.press('Escape'); await a.gone();
 
     // ---- the same settings everywhere -----------------------------------------------------------------------------------------------------
+    // the colour of the other computer is on the server first
+    await b.page.waitForFunction(() => !JSON.parse(localStorage.getItem('mp-sync') || '{}').dirty);
     const size = 30 + Date.now() % 60;
     await a.page.evaluate(s => { matpixel.setTool('brush'); matpixel.setSetting('size', s); }, size);
-    await a.page.waitForFunction(async s => (await matpixel.service.json('settings')).value?.tools.brush.size === s, size, { timeout: 15000, polling: 300 });
+    // asked from here: waitForFunction takes the promise of an async function for a yes
+    const kept = () => a.page.evaluate(async () => (await matpixel.service.json('settings')).value?.tools.brush.size);
+    for (let i = 0; i < 40 && await kept() !== size; i++) { await a.page.waitForTimeout(300); }
+    c.equal(await kept(), size, 'the server has the brush');
     await b.page.reload(); await b.ready(); await b.page.waitForFunction(s => matpixel.tools.brush.size === s, size); c.ok(true, 'the brush is the same on the other computer');
+    const told = []; b.page.on('request', r => { if (r.method() === 'PUT' && r.url().endsWith('/settings')) { told.push(r.url()); } });
+    await b.page.waitForTimeout(3300); c.equal(told, [], 'which says nothing itself: reading is not a change');
 
     // ---- the photo of another app -----------------------------------------------------------------------------------------------------------
     photo.png = Buffer.from(await a.page.evaluate(async () => { const canvas = new OffscreenCanvas(900, 600), g = canvas.getContext('2d'); g.fillStyle = '#c81e3c'; g.fillRect(0, 0, 900, 600); return [...new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer())]; }));

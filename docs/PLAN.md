@@ -1,6 +1,6 @@
 # MatPixel: Bauplan
 
-Stand 26.12.2026. **Etappe 1 (Kern) und Etappe 2 (Version 1 ohne Konto) sind fertig**, siehe [Abschnitt 7](#7-etappen). Name und Akzentfarbe (`#ff5470`) sind Vorschläge.
+Stand 26.12.2026. **Etappe 1 (Kern), Etappe 2 (Version 1 ohne Konto) und Etappe 3 (Verbindungen) sind fertig**, siehe [Abschnitt 7](#7-etappen). Name und Akzentfarbe (`#ff5470`) sind Vorschläge.
 
 MatPixel ist ein Bildeditor mit Ebenen für Windows, macOS und den Browser: so direkt wie Paint.NET, aber modern. Er arbeitet ohne Konto und ohne Server mit
 Dateien auf dem eigenen Computer und lässt sich mit NAS, eigenem Server, MatCloud und MatPhoto verbinden.
@@ -146,16 +146,16 @@ Geprüft wird das bei jedem Push auf GitHub (`tests/e2e/others.sh`), Stand 26.12
 
 Feste Wörter und Verhalten nach `Matthix.Apps/docs/CONNECTIONS.md`.
 
-| Verbindung | Was MatPixel damit tut | Was dafür fehlt |
+| Verbindung | Was MatPixel damit tut | Beschrieben in |
 | --- | --- | --- |
-| **Dieser Computer** | Dateien öffnen und speichern, „Öffnen mit“, zuletzt benutzt | nichts |
-| **NAS** | Ordner auf der Freigabe; wird die Datei anderswo geändert, fragt MatPixel statt zu überschreiben | nichts |
-| **Server** | „Meine Bilder“ mit Vorschau, Suche, Versionen und Link zum Ansehen | der MatPixel-Server (Etappe 3) |
-| **MatCloud** | Bilder im Drive des Kontos; Pinsel, Farben und Verbindungen auf jedem Gerät gleich | App-ID `pixel` und Zugriff aufs Drive im MatCloud-Vertrag |
-| **MatPhoto** | Foto holen, bearbeiten, als Kopie „… (bearbeitet)“ ins selbe Album legen | in MatPhoto: das entwickelte Foto in voller Größe für Apps (heute gibt es dort nur Vorschau und unentwickeltes Original) und der Knopf „In MatPixel öffnen“ |
-| **MatIdentity, Mail** | Anmeldung über die Organisation, Links per Mail | nichts, kommt mit MatPlatform |
+| **Dieser Computer** | Dateien öffnen und speichern, „Öffnen mit“, zuletzt benutzt | [HOST.md](HOST.md) |
+| **NAS** | Ordner auf der Freigabe; wird die Datei anderswo geändert, fragt MatPixel statt zu überschreiben | [HOST.md](HOST.md) |
+| **Server** | „Meine Bilder“ mit Vorschau, Suche, Versionen und Link zum Ansehen | [SERVER.md](SERVER.md) |
+| **MatCloud** | Bilder im Drive des Kontos; Pinsel, Farben und Verbindungen auf jedem Gerät gleich | MatCloud `docs/CONTRACT.md`, App-ID `pixel` |
+| **MatPhoto** | Foto holen, bearbeiten, als Kopie „… (bearbeitet)“ ins selbe Album legen | [EDIT.md](EDIT.md) |
+| **MatIdentity, Mail** | Anmeldung über die Organisation, Links per Mail | [SERVER.md](SERVER.md) |
 
-- Im Browser verbinden sich MatPhoto und MatPixel über eine neue Fähigkeit `image.edit`, gebaut wie `office.edit` zwischen MatDrive und MatOffice.
+- Im Browser verbinden sich MatPhoto und MatPixel über die Fähigkeit `image.edit`, gebaut wie `office.edit` zwischen MatDrive und MatOffice.
 - Die Ebenendatei bleibt bei MatPixel. In MatPhoto landet nur die fertige Kopie, das Original bleibt unverändert.
 
 ## 6. KI
@@ -218,6 +218,16 @@ Die Mac-App ist noch nicht bei Apple beglaubigt; dafür fehlt das Developer-ID-Z
 3. MatPhoto: Foto holen und Kopie zurückgeben, am PC und im Browser.
 
 **Fertig, wenn** „In MatPixel öffnen“ in MatPhoto ein Foto öffnet und die Kopie danach im Album liegt.
+
+**Stand 26.12.2026: fertig.** Im Browser ist der Weg mit einem echten MatPhoto geprüft: Das Foto öffnet sich in voller Größe, „IMG_2041 (bearbeitet).jpg“ liegt danach im selben Album, das Original ist Byte für Byte
+unverändert, und noch einmal speichern ersetzt die Kopie.
+
+Dazu gekommen sind:
+
+- „Öffnen“ und „Speichern unter“ mit allen Orten in einem Fenster, mit Vorschau und Suche,
+- eine Frage statt stiller Verluste, wenn ein Bild auf dem Server inzwischen anderswo geändert wurde,
+- ein Link zum Ansehen mit Ablauf, wahlweise mit Herunterladen, auch per Mail,
+- Papierkorb, Speicherplatz je Konto und die Liste der verbundenen Geräte.
 
 ### 4. KI
 
