@@ -14,7 +14,7 @@ export class Overlay {
     this.ctx = this.node.getContext('2d');
     this.raf = 0;
     this.used = false;
-    app.on('view document tool session shown colour', () => this.draw());
+    app.on('view document tool session shown colour look', () => this.draw());
   }
 
   draw() { this.raf ||= requestAnimationFrame(() => { this.raf = 0; this.frame(); }); }

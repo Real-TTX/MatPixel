@@ -35,7 +35,7 @@ export function startCards(app, stage) {
     if ((now.kind === 'effects' || (now.kind === 'fill' && layer?.kind === 'fill')) && layer && layer.id === now.id) { now.show(); return; }
     close();
   };
-  app.on('document session pictures', check);
+  app.on('document session pictures look', check);
 }
 
 export function close() {

@@ -307,7 +307,10 @@ const parts = {
     await page.locator('.mp-layer.is-active .mp-layer__eye').click(); c.ok(near(await pixel(page, 5, 5), [100, 100, 100, 255], 1), 'its eye takes it away');
     await run(page, 'removeLayer'); c.ok(!await page.isVisible('.mp-card'), 'the card goes with its layer');
     await add('Kurven'); const box = await page.locator('.mp-curve').boundingBox(), curve = (x, y) => [box.x + box.width * (9 + x / 255 * 238) / 256, box.y + box.height * (9 + (255 - y) / 255 * 238) / 256]; await page.mouse.move(...curve(100, 100)); await page.mouse.down(); await page.mouse.move(...curve(100, 200), { steps: 5 }); await page.mouse.up(); await idle(page);
-    c.ok(near(await pixel(page, 5, 5), [200, 200, 200, 255], 2), `the curve lifts the middle (${await pixel(page, 5, 5)})`); await page.waitForTimeout(150); await shot(page, 'curves'); await run(page, 'removeLayer');
+    c.ok(near(await pixel(page, 5, 5), [200, 200, 200, 255], 2), `the curve lifts the middle (${await pixel(page, 5, 5)})`); await page.waitForTimeout(150); await shot(page, 'curves');
+    const line = async theme => { await page.evaluate(t => MatUi.theme.set(t), theme); return page.evaluate(() => { const c = document.querySelector('.mp-curve'), { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height); let light = 0; for (let i = 0; i < data.length; i += 4) { if (data[i + 3] > 200 && data[i] > 200 && data[i + 1] > 200) { light++; } } return light; }); };
+    const [day, night] = [await line('light'), await line('dark')]; await line('light'); c.ok(night > day + 300, `an open curve goes along with light and dark (${day}, ${night})`);
+    await run(page, 'removeLayer');
     await add('Tonwerte'); await page.waitForTimeout(250); await shot(page, 'levels'); await run(page, 'removeLayer');
     // effects of a layer
     await run(page, 'addLayer'); await colour(page, 250, 250, 250); await use(page, 'select', { form: 'rect' }); await stroke(page, [[200, 200], [400, 400]]); await run(page, 'fillFore'); await run(page, 'deselect');
