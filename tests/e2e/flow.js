@@ -260,6 +260,8 @@ const parts = {
   async text(page) {
     await create(page, { name: 'Text' }); await colour(page, 0, 0, 0); await use(page, 'text', { size: 100, bold: true, font: 'Inter', align: 'left' });
     await page.mouse.click(...await at(page, 100, 200)); await page.keyboard.type('Hallo Bild'); await idle(page); await shot(page, 'text-writing');
+    const framed = () => page.evaluate(() => { const o = document.querySelector('.mp-overlay'), { data } = o.getContext('2d').getImageData(0, 0, o.width, o.height); let left = o.width, right = 0; for (let i = 3; i < data.length; i += 4) { if (data[i]) { const x = (i >> 2) % o.width; left = Math.min(left, x); right = Math.max(right, x); } } return Math.round((right - left) / matpixel.engine.view.z); });
+    const frame = await framed(); c.ok(frame > 400, `the frame goes along with the words (${frame} px)`);
     c.ok(await page.locator('.mp-write').count(), 'a click opens the field'); await page.keyboard.press('Escape'); await idle(page);
     c.equal([(await state(page)).layers, await kinds(page)], [['Hintergrund', 'Hallo Bild'], ['pixels', 'text']], 'the text is a layer with its words as the name'); c.ok(!await page.locator('.mp-write').count(), 'and the field is gone');
     const ink = () => page.evaluate(() => { const l = matpixel.layer, b = matpixel.engine; let r = null; for (let x = 60; x < 780; x += 2) { const p = b.pixel(x, 200, [{ ...l, parent: null }]); if (p && p[3] > 128) { r = x; } } return r; });
@@ -535,6 +537,8 @@ const parts = {
     await page.tap('.mp-bar--tools [data-sheet=layers]'); c.ok(await page.isVisible('.mp-panel--layers') && !await page.isVisible('.mp-panel--colour'), 'the layers as a sheet');
     await page.tap('.mp-bar--tools [data-sheet=colour]'); c.ok(await page.isVisible('.mp-panel--colour') && !await page.isVisible('.mp-panel--layers'), 'the colour as a sheet'); await shot(page, 'phone-colour');
     c.ok(await page.evaluate(() => [...document.querySelectorAll('.mp-panel--colour, .mp-head, .mp-bar--options')].every(n => n.getBoundingClientRect().right <= innerWidth && n.scrollWidth <= n.clientWidth + 1)), 'nothing is wider than the phone');
+    const seen = await page.evaluate(() => ['text', 'move', 'hand'].map(id => { matpixel.setTool(id); const box = document.querySelector('.mp-tools').getBoundingClientRect(), b = document.querySelector(`.mp-tools [data-tool=${id}]`).getBoundingClientRect(); return b.left >= box.left - 1 && b.right <= box.right - 17; })); c.equal(seen, [true, true, true], 'the chosen tool stands clear of the edge');
+    await page.evaluate(() => matpixel.setTool('brush'));
     const touch = await page.context().newCDPSession(page), send = (type, points) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
     await page.evaluate(() => { matpixel.setColour('fore', { r: 255, g: 0, b: 0 }); matpixel.setSetting('size', 120); matpixel.setSetting('hardness', 1); matpixel.setSetting('opacity', 1); });
     const p = await at(page, 300, 200), q = await at(page, 800, 200);

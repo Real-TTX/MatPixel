@@ -13,8 +13,8 @@ const nameOf = (text, other) => text.content.trim().split('\n')[0].slice(0, 40) 
 
 class Writing {
   /** fresh: a new text at a place; else the layer that is there. */
-  constructor(app, layer, stage) {
-    Object.assign(this, { app, stage, fresh: !d.layerOf(app.doc, layer.id), draft: layer, before: layer });
+  constructor(app, layer, stage, redraw) {
+    Object.assign(this, { app, redraw, fresh: !d.layerOf(app.doc, layer.id), draft: layer, before: layer });
     this.passive = false;
     this.area = el('textarea.mp-write', { value: layer.text.content, wrap: 'off', spellcheck: false, autocapitalize: 'off', autocomplete: 'off', 'aria-label': t('Js.Tool.Text') });
     this.area.addEventListener('input', () => { this.change({ content: this.area.value }); });
@@ -40,7 +40,7 @@ class Writing {
     this.show();
   }
 
-  show() { this.app.preview(this.doc); this.place(); }
+  show() { this.app.preview(this.doc); this.place(); this.redraw(); }
 
   /** Puts the field over the letters. */
   place() {
@@ -89,7 +89,7 @@ export function text(app, state, { redraw, stage }) {
   const writing = () => (app.session instanceof Writing ? app.session : null);
 
   function write(layer, p = null) {
-    const session = app.begin(new Writing(app, layer, stage));
+    const session = app.begin(new Writing(app, layer, stage, redraw));
     session.focus();
     if (p) { session.caretAt(p); }
     return session;
