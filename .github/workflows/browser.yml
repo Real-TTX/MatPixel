@@ -26,6 +26,7 @@ jobs:
           - { name: tools, run: 'node tests/e2e/flow.js $A --out shots start paint layers selection move text shapes adjust masks sizes stamp' }
           - { name: photo, run: 'node tests/e2e/flow.js $A --out shots photo' }
           - { name: files, run: 'node tests/e2e/flow.js $A --out shots save formats handles colours files floating phone; node tests/e2e/host.js $A' }
+          - { name: server, run: 'node tests/e2e/server.js $A --out shots' }
           - { name: plain http, run: 'node tests/e2e/flow.js http://plain.test:7111 start paint layers selection save formats handles files phone' }
     name: ${{ matrix.name }}
     services:
@@ -36,6 +37,7 @@ jobs:
         options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       A: http://127.0.0.1:7111
+      KEY: key-of-the-checks-0123456789
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -54,6 +56,7 @@ jobs:
           ConnectionStrings__Default: Host=localhost;Port=5432;Username=postgres;Password=postgres;Database=matpixel
           DataDirectory: ${{ runner.temp }}/data
           ASPNETCORE_URLS: http://127.0.0.1:7111
+          MAT_API_KEY: ${{ env.KEY }}
         run: |
           mkdir -p "$DataDirectory"
           dotnet build src/MatPixel -c Release -v q --nologo

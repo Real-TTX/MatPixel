@@ -10,11 +10,11 @@
 <div class="mat-cols">
     <div class="mat-col-12 mat-col-lg-7 mp-stack">
         <div class="mat-card">
-            <div class="mp-picture mp-checker">
+            <div class="mp-kept mp-checker">
                 <img src="/Pictures/Edit/@p.Key?handler=View&amp;v=@p.Version" alt="@p.Name" width="@p.Width" height="@p.Height" />
             </div>
             <div class="mat-card__body">
-                <p class="mp-muted mp-picture__facts">@p.Width × @p.Height · @Ui.Bytes(p.Size) · @Dates.Stamp(p.Saved, Model.Zone)</p>
+                <p class="mp-muted mp-kept__facts">@p.Width × @p.Height · @Ui.Bytes(p.Size) · @Dates.Stamp(p.Saved, Model.Zone)</p>
                 @if (p.Trashed is null)
                 {
                     <div class="mat-btn-row mat-btn-row--plain">

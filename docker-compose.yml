@@ -21,6 +21,8 @@ services:
     #   MATIDENTITY_CLIENT_ID: "matpixel"
     #   MATIDENTITY_CLIENT_SECRET: ""
     #   MATIDENTITY_INTERNAL_URL: ""       # http://matidentity:2300 inside Docker
+    #   MAT_PUBLIC_URL: ""                 # https://pixel.example.com: links and mails begin with it (else Administration -> Mail)
+    #   MATSMTP_HOST: ""                   # mails through MatSMTP (mail.smtp); also MATSMTP_PORT, _USERNAME, _PASSWORD, _FROM
     #   MATPIXEL_ADMIN_PASSWORD: ""         # a headless install: the administrator admin@matpixel.local is created with it
     depends_on:
       db:

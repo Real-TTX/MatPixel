@@ -4,7 +4,7 @@
 
 # MatPixel
 
-**Ein Bildeditor mit Ebenen im Browser, selbst gehostet: Bilder öffnen, auswählen, malen, beschriften, anpassen und exportieren. Ohne Konto, und die Bilder bleiben auf dem Gerät.**
+**Ein Bildeditor mit Ebenen im Browser, selbst gehostet: Bilder öffnen, auswählen, malen, beschriften, anpassen und exportieren. Ohne Konto bleiben die Bilder auf dem Gerät, mit Konto liegen sie auf deinem Server.**
 
 Ein App-Container und PostgreSQL. Port **7101**.
 
@@ -12,7 +12,7 @@ Ein App-Container und PostgreSQL. Port **7101**.
 
 ![Der Editor: ein Foto mit gemalten Ebenen und einem Schild mit Text, links die Werkzeuge, rechts Farbe und Ebenen](docs/images/editor.webp)
 
-> **Stand:** Version 1 des Editors ist fertig (Etappe 2), dazu gibt es [MatPixel Desktop](https://github.com/Real-TTX/MatPixelDesktop) für Windows und macOS. Bilder auf dem Server, MatCloud, MatPhoto und Freistellen mit KI folgen, siehe [Bauplan](docs/PLAN.md).
+> **Stand:** Editor (Etappe 2) und Verbindungen (Etappe 3) sind fertig, dazu gibt es [MatPixel Desktop](https://github.com/Real-TTX/MatPixelDesktop) für Windows und macOS. Freistellen mit KI und Apps für iPhone und iPad folgen, siehe [Bauplan](docs/PLAN.md).
 
 ---
 
@@ -43,6 +43,11 @@ Ein App-Container und PostgreSQL. Port **7101**.
 - Exportieren: **PNG**, **JPG** und **WebP** mit einstellbarer Qualität, **PSD** und **OpenRaster** mit Ebenen
 - Offene Bilder sichert der Browser von selbst: Nach Neuladen, Absturz oder Neustart sind sie wieder da
 
+**Meine Bilder** (mit Konto)
+- Speichern und öffnen auf dem Server, von jedem Gerät und aus MatPixel Desktop; Suche, **Versionen** (die letzten 30) und Papierkorb
+- **Link zum Ansehen**: mit oder ohne Herunterladen, auf Wunsch mit Ablauf, auch per Mail
+- Pinsel, Farben und Anordnung sind auf jedem Gerät gleich
+
 **Oberfläche**
 - Aufbau und Aussehen wie die anderen Mat-Apps; wer das ganze Fenster fürs Bild will, schaltet im Menü **schwebende Leisten** ein
 - Tastenkürzel wie in Paint.NET, wo es passt (F1 zeigt alle), **hell und dunkel**, **Deutsch und Englisch**
@@ -51,6 +56,8 @@ Ein App-Container und PostgreSQL. Port **7101**.
 
 **Mattiverse** (alles optional)
 - **MatIdentity**: ein Konto für alle Mat-Apps
+- **MatPhoto**: *In MatPixel öffnen* bringt ein Foto hierher, *In MatPhoto speichern* legt eine Kopie ins selbe Album; das Original bleibt, wie es ist
+- **MatSMTP** oder ein eigener Mailserver: Links und vergessene Passwörter per Mail
 - Plattform-API und Beiträge zum Home-Screen, siehe [Plattform](#plattform-mattiverse-matidentity)
 
 ## Screenshots
@@ -81,7 +88,7 @@ docker compose -f docker-compose.dev.yml up -d             # Development (Branch
 docker compose -f docker-compose.local.yml up -d --build   # lokal aus dem Quellcode, mit pgAdmin (7102) und Postgres auf 7103
 ```
 
-Dann **http://localhost:7101** öffnen. Der Editor (`/Editor`) braucht **kein Konto**. Ein Konto ist für die Administration da: Das erste, das sich registriert, ist Administrator, danach ist die Registrierung **geschlossen** (*Administration → System* öffnet sie wieder).
+Dann **http://localhost:7101** öffnen. Der Editor (`/Editor`) braucht **kein Konto**; mit einem lassen sich Bilder auf dem Server speichern. Das erste, das sich registriert, ist Administrator, danach ist die Registrierung **geschlossen** (*Administration → System* öffnet sie wieder und begrenzt den Speicherplatz je Konto). Die Bilder liegen im Volume `web-data`: Es gehört mit der Datenbank in die Sicherung.
 
 | Datei | Branch | Image | Dienste |
 |---|---|---|---|
@@ -100,18 +107,19 @@ Keine davon ist nötig. Mattiverse setzt sie, wenn es MatPixel installiert.
 | `ConnectionStrings__Default` | Verbindung zu PostgreSQL (Standard im Image: `Host=db;Database=matpixel;Username=matpixel;Password=matpixel`) |
 | `MATPIXEL_ADMIN_PASSWORD` | Installation ohne Einrichten: Solange es keinen Benutzer gibt, wird beim Start der Administrator `admin@matpixel.local` mit diesem Passwort angelegt |
 | `MAT_API_KEY` | Schlüssel für die Plattform-API `/api/*` (Header `X-Api-Key`) |
-| `MAT_PUBLIC_URL` | öffentliche Adresse |
+| `MAT_PUBLIC_URL` | öffentliche Adresse; damit beginnen Links und Mails (sonst *Administration → E-Mail*) |
 | `MAT_FRAME_ANCESTORS` | Adressen, die MatPixel in einem Frame zeigen dürfen (Mattiverse), durch Leerzeichen getrennt |
 | `MATPIXEL_TRUSTED_PROXIES` | Adressen oder Netze des Reverse-Proxys, dessen `X-Forwarded-*` gelten. Ohne: nur dieser Rechner und die privaten Netze |
 | `MATIDENTITY_AUTHORITY`, `MATIDENTITY_CLIENT_ID`, `MATIDENTITY_CLIENT_SECRET`, `MATIDENTITY_INTERNAL_URL` | Anmeldung über MatIdentity |
+| `MATSMTP_HOST`, `MATSMTP_PORT`, `MATSMTP_USERNAME`, `MATSMTP_PASSWORD`, `MATSMTP_FROM` | Mails über MatSMTP (sonst *Administration → E-Mail*) |
 
 ## Datenschutz
 
-Bilder werden im Browser geöffnet, bearbeitet und gesichert. Der Server liefert nur die Seite und ihre Skripte und bekommt kein Bild zu sehen. Gespeichert werden auf dem Server allein die Konten; jedes lässt sich unter *Konto → Deine Daten* herunterladen und löschen.
+Bilder werden im Browser geöffnet, bearbeitet und gesichert. Zum Server kommt ein Bild nur, wenn jemand mit Konto es unter *Meine Bilder* speichert; ein Foto aus MatPhoto läuft auf dem Weg hin und zurück durch den Server und wird dort nicht aufbewahrt. Sehen kann ein gespeichertes Bild nur sein Konto und, wer den Link dazu hat. Alles zu einem Konto lässt sich unter *Konto → Deine Daten* herunterladen und löschen, auch die Bilder.
 
 ## Plattform (Mattiverse, MatIdentity)
 
-MatPixel erfüllt den Plattform-Vertrag 2 der Mat-Apps ([MatDesign `docs/PLATFORM.md`](https://github.com/Real-TTX/MatDesign/blob/main/docs/PLATFORM.md); Paket MatPlatform 2.6.0 in `src/MatPixel/MatPlatform`, eine Kopie): `GET /api` (Beschreibung), `/api/health`, `/api/state`, `/api/configure`, `/api/actions/*` und `/api/connections`. Es nutzt `identity.oidc` (**MatIdentity**, optional) und fügt einem Home-Screen das Symbol **MatPixel** mit *Neues Bild* und für Administratoren das Widget **Aktive Benutzer** hinzu.
+MatPixel erfüllt den Plattform-Vertrag 2 der Mat-Apps ([MatDesign `docs/PLATFORM.md`](https://github.com/Real-TTX/MatDesign/blob/main/docs/PLATFORM.md); Paket MatPlatform 2.8.0 in `src/MatPixel/MatPlatform`, eine Kopie): `GET /api` (Beschreibung), `/api/health`, `/api/state`, `/api/configure`, `/api/actions/*` und `/api/connections`. Es nutzt `identity.oidc` (**MatIdentity**) und `mail.smtp` (**MatSMTP**), beide optional, bietet anderen Apps `image.edit` an (ein Bild bearbeiten und zurückgeben, [docs/EDIT.md](docs/EDIT.md)) und fügt einem Home-Screen das Symbol **MatPixel** mit *Neues Bild* und *Meine Bilder* und für Administratoren das Widget **Aktive Benutzer** hinzu. MatPhoto und MatPixel verbindet Mattiverse von selbst; von Hand geht es in beiden Apps unter *Administration → Verbindungen*.
 
 ## Entwicklung
 
@@ -119,7 +127,7 @@ MatPixel erfüllt den Plattform-Vertrag 2 der Mat-Apps ([MatDesign `docs/PLATFOR
 - Aufbau des Editors: [docs/EDITOR.md](docs/EDITOR.md), die nächsten Etappen: [docs/PLAN.md](docs/PLAN.md), Architektur und Regeln: [CLAUDE.md](CLAUDE.md)
 - `dotnet build MatPixel.slnx`, `dotnet test`; mit `MATPIXEL_TEST_DB` laufen auch die Tests gegen PostgreSQL
 - `node --test "tests/js/*.test.js"`: die Unit-Tests des Kerns (Node 22+, ohne Pakete)
-- Im Browser (mit `playwright-core` über `NODE_PATH`, Playwrights Headless-Shell): `tests/e2e/gpu.js` und `gpu-layers.js` vergleichen die Grafikkarte mit der Referenz, `tests/e2e/flow.js` geht den ganzen Ablauf durch, `tests/e2e/host.js` prüft die [Schnittstelle zur Desktop-App](docs/HOST.md), `tests/e2e/speed.js` misst, `tests/e2e/screens.js` macht die Bilder dieser Seite
+- Im Browser (mit `playwright-core` über `NODE_PATH`, Playwrights Headless-Shell): `tests/e2e/gpu.js` und `gpu-layers.js` vergleichen die Grafikkarte mit der Referenz, `tests/e2e/flow.js` geht den ganzen Ablauf durch, `tests/e2e/host.js` prüft die [Schnittstelle zur Desktop-App](docs/HOST.md), `tests/e2e/server.js` [Meine Bilder](docs/SERVER.md) und die Rückgabe an eine andere App, `tests/e2e/speed.js` misst, `tests/e2e/screens.js` macht die Bilder dieser Seite
 - `./scripts/redeploy.ps1` baut den Container neu und startet den lokalen Stack (`-Clean` = leere Datenbank)
 
 ### Versionierung und Branches

@@ -22,7 +22,7 @@ export async function share(app) {
   const download = el('input', { type: 'checkbox', checked: link ? !!link.download : true, onchange: () => change() });
   const days = el('select', { onchange: () => change() });
   const to = el('input', { type: 'email', autocomplete: 'off', inputMode: 'email', placeholder: 'lena@example.com' });
-  const made = el('div.mp-form'), mail = el('div.mp-linkrow', {}, field(t('Js.Share.MailTo'), to), el('button.mat-btn.mat-btn--secondary', { onclick: () => send() }, icon('mail'), t('Js.Share.Send')));
+  const made = el('div.mp-form'), mail = el('div.mp-sharerow', {}, field(t('Js.Share.MailTo'), to), el('button.mat-btn.mat-btn--secondary', { onclick: () => send() }, icon('mail'), t('Js.Share.Send')));
   const first = el('button.mat-btn.mat-btn--primary', { onclick: () => change() }, icon('link'), t('Js.Share.Create'));
   const error = el('p.mp-dialog__error', { role: 'alert', hidden: true });
   const say = text => { error.hidden = !text; error.textContent = text; };
@@ -49,7 +49,7 @@ export async function share(app) {
   const send = () => run(async () => { await places.mailLink(file, to.value.trim(), ''); MatUi.toast(t('Js.Share.Sent', to.value.trim()), { tone: 'success' }); to.value = ''; });
   const end = el('button.mat-btn.mat-btn--danger', { onclick: () => run(async () => { await places.endLink(file); link = null; days.replaceChildren(); show(); }) }, icon('x'), t('Js.Share.End'));
 
-  made.append(el('div.mp-linkrow', {}, url, el('button.mat-btn.mat-btn--secondary', { 'data-copy': '#mp-link' }, icon('copy'), t('Js.Share.Copy'))));
+  made.append(el('div.mp-sharerow', {}, url, el('button.mat-btn.mat-btn--secondary', { 'data-copy': '#mp-link' }, icon('copy'), t('Js.Share.Copy'))));
   show();
   dialog({
     title: t('Js.Cmd.Share'), mark: 'link', size: '',

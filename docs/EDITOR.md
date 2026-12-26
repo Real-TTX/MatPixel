@@ -1,7 +1,7 @@
 # The editor (`/Editor`)
 
 Plain JavaScript ES modules in `src/MatPixel/wwwroot/js/pixel/`: no build step, no CDN, no framework, WebGL2 for the pixels. The server delivers the page and its scripts and
-never sees a picture. The CSP forbids inline script and inline style: scripts set styles through the CSSOM (`el.style.setProperty`).
+gets a picture only when somebody with an account saves it there (`docs/SERVER.md`). The CSP forbids inline script and inline style: scripts set styles through the CSSOM (`el.style.setProperty`).
 
 The page writes two JSON blocks (type `application/json`, never executed): `#mp-config` = `{ version, user: null | { name, email, theme, admin } }`, `#mp-texts` = every text `Js.*` in the language of
 the page (`ui/texts.js` → `t('Js.Cmd.Undo')`).
@@ -59,18 +59,21 @@ effects (shadow, glow, outline) and the tiles they make, `mask` the mask `{ tile
 
 | Module | Owns |
 | --- | --- |
-| `app.js` | `App` = everything the window can do to a picture, and what is chosen. It emits `pictures`, `document`, `view`, `tool`, `colour`, `setting`, `session`, `saving`, `busy`, `panels`, `layout`, `card`, `shown`, `changed`, `closed`, `files`; the parts listen. `window.matpixel` is this object (tests) |
+| `app.js` | `App` = everything the window can do to a picture, and what is chosen. It emits `pictures`, `document`, `view`, `tool`, `colour`, `setting`, `session`, `saving`, `busy`, `panels`, `layout`, `card`, `shown`, `changed`, `closed`, `files`, `places`, `settings`; the parts listen. `window.matpixel` is this object (tests) |
 | `edit.js` | what one can do to the picture: selection, clipboard, layers, masks, effects, sizes. Every function makes one step of the history |
 | `tools/` | one file per family of tools; `index.js` says what a tool is |
 | `overlay.js`, `context.js`, `card.js` | what tools draw above the picture (frames, handles), the short bar at what is chosen, the card with the values of an adjustment or effect |
 | `options.js` | the bar with the settings of the tool, a list of controls per tool |
-| `save.js` | open, save, save as, export, clipboard. Where a picture is kept: `{ kind: 'host' }`, `{ kind: 'handle' }` or nowhere |
+| `save.js` | open, save, save as, export, clipboard. Where a picture is kept: `{ kind: 'host' }`, `{ kind: 'web' }` (My pictures), `{ kind: 'handle' }` or nowhere; giving a photo back to the app it came from (`give`); the addresses `/Editor#picture=` and `#edit=` |
+| `service.js`, `places.js` | the requests of `docs/HOST.md` to whoever answers them (the app around the editor or the MatPixel server), and the places one can open from and save to: My pictures, MatCloud, MatPhoto, a folder. Without an account and without an app there is none, and everything goes through the dialogs of the system |
+| `browse.js`, `share.js` | the dialogs for opening and saving at a place, and the link to view |
+| `sync.js` | brushes, colours and the arrangement are the same on every computer: what changed goes away after 2.5 s, what another computer changed arrives with a new stamp |
 | `host.js` | the app around the editor (MatPixel Desktop), `docs/HOST.md`. In a browser `app.host` is null |
 | `fonts.js` | the fonts of the text tool and those of this computer |
 | `commands.js` | every command once: text, icon, keys, when it can run, what it does. The menu, the buttons, the keyboard and the list of shortcuts read it |
 | `bars.js` | the header (file, pictures, zoom, export), the tools, the start card |
 | `colour.js`, `layers.js` | the panels: wheel, hex, colours of the picture; layers and history |
-| `menu.js`, `dialogs.js`, `dom.js`, `theme.js`, `texts.js` | the menu, the dialogs (on MatUi), small helpers, light and dark |
+| `menu.js`, `dialog.js`, `dialogs.js`, `dom.js`, `theme.js`, `texts.js` | the menu, the dialogs (on MatUi), small helpers, light and dark |
 | `pointer.js`, `keys.js` | mouse, pen, fingers; the keyboard |
 | `drafts.js` | the open pictures in the browser (IndexedDB `matpixel`): written 0.9 s after a change, back after a reload or a crash. A picture belongs to one window |
 | `claims.js` | which window has which picture: Web Locks, and over plain HTTP, where they do not exist, the windows ask each other (`BroadcastChannel`). A window that was asleep and lost its picture goes on with a copy |
@@ -83,6 +86,8 @@ else calls `app.settle()` first. The picture on the screen comes from `app.previ
 ## Files
 
 - `.matpixel` is an OpenRaster archive with `matpixel.json` beside it (`core/ora.js` describes it). Renamed to `.ora` other programs open it; text, shapes and effects are pixels there.
+- A photo another app sent here (`picture.edit`, `docs/EDIT.md`) goes back to it as a JPG or PNG with Ctrl+S, as long as it has no file of its own; *Save as* keeps the layers.
+- A picture on the server has a stamp: when somebody else saved it in between, the editor asks before it replaces that version.
 - Only a `.matpixel` is saved into again. Every other format would lose something, so saving asks for a new file, and `exported` remembers that a picture left the editor.
 - The bytes of a file may be anything: `layers.js`, `zip.js`, `png.js` and `xml.js` check all of it, and a file that is broken leaves nothing half open.
 

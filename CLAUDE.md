@@ -5,16 +5,17 @@ Guidance for working in this repository. Keep it in sync with the code: update i
 ## What MatPixel is
 
 An **image editor with layers in the browser** (as direct as Paint.NET, but modern), self-hosted: open a picture, select, paint, write, adjust, save it as `.matpixel`, export PNG, JPG, WebP, PSD or OpenRaster. The editor (`/Editor`) needs **no
-account** and the pictures **never leave the device**: the server delivers the page, its scripts and the accounts for the administration, nothing else. Developing photos (light, colour, sky, looks) belongs to
+account**, and without one the pictures **never leave the device**. With an account the server keeps them (My pictures: versions, trash, link to view; `docs/SERVER.md`). It never calculates a picture: every preview is made
+by the editor and sent along. Developing photos (light, colour, sky, looks) belongs to
 **MatPhoto**, cards and flyers to **MatCan**, app screens to **MatFig**.
 
-**`docs/PLAN.md` is the build plan** (German): decisions, measurements, stages. **Stages 1 (core and window) and 2 (version 1 without an account: selection, text, shapes, adjustments, effects, `.matpixel`,
-PSD, OpenRaster, the desktop app) are done**; next are the connections (server, MatCloud, MatPhoto), local AI, iPhone and iPad. Do not start a stage without the owner's word. One editor for everything:
+**`docs/PLAN.md` is the build plan** (German): decisions, measurements, stages. **Stages 1 (core and window), 2 (version 1 without an account: selection, text, shapes, adjustments, effects, `.matpixel`,
+PSD, OpenRaster, the desktop app) and 3 (connections: server, MatCloud, MatPhoto) are done**; next are local AI, iPhone and iPad. Do not start a stage without the owner's word. One editor for everything:
 **MatPixelDesktop** (repository of its own, this one is its submodule) shows this web editor in a WebView, later the iOS app too. So nothing in `core/` or `ui/` may need the server, and the pages `Editor.cshtml` and
-`_LayoutEditor.cshtml` get no new Razor expressions without telling the desktop app (it fills them without Razor). What the two say to each other: `docs/HOST.md`.
+`_LayoutEditor.cshtml` get no new Razor expressions without telling the desktop app (it fills them without Razor). What the two say to each other: `docs/HOST.md`; the MatPixel server speaks the same words below `/api/apps/v1`.
 
-Part of the Mat family on **MatPlatform 2.6** (contract 2, MatDesign `docs/APP-MODEL.md`): it **consumes** `identity.oidc` (MatIdentity, optional), provides nothing, and **contributes** the launcher MatPixel
-(New picture) and the admin widget Active users.
+Part of the Mat family on **MatPlatform 2.8** (contract 2, MatDesign `docs/APP-MODEL.md`): it **consumes** `identity.oidc` (MatIdentity) and `mail.smtp` (MatSMTP), both optional, **provides** `image.edit` (another app, first MatPhoto, sends a
+photo here and gets a copy back: `docs/EDIT.md`), and **contributes** the launcher MatPixel (New picture, My pictures) and the admin widget Active users.
 
 Stack: ASP.NET Core on **.NET 10**, C#, **Razor Pages**, EF Core + **PostgreSQL**, the **MatUi** toolkit of MatDesign (`wwwroot/matui`, **0.18.1**: never edit by hand), plain JavaScript ES modules
 (`wwwroot/js/pixel/`), **WebGL2**, workers. No build step, no CDN, no framework. Docker-first. Web port **7101** (pgAdmin 7102, local Postgres 7103). UI languages: English and German. Accent: coral
@@ -35,6 +36,8 @@ Stack: ASP.NET Core on **.NET 10**, C#, **Razor Pages**, EF Core + **PostgreSQL*
     files, floating, phone); no account, any database. `handles` needs a browser with a folder of its own (`launchKeeping`): a private context of Chromium crashes when it reads a stored file handle.
     With `http://plain.test:<port>` the page is one without HTTPS (no service worker, no locks, no clipboard).
   - `node tests/e2e/host.js <address>`: the editor inside an app (`docs/HOST.md`), with a small host in Node.
+  - `KEY=<MAT_API_KEY of the server> node tests/e2e/server.js <address>`: My pictures, links, the same settings on two computers, a photo of another app and back (that app is a small server in the check).
+  - `node tests/e2e/photo.js <address of MatPhoto> <folder of its library>`: the real pair, by hand: a photo of a running MatPhoto and its copy back into the album.
   - `node tests/e2e/speed.js <address> [layers …]`: whole frames with 24 MP; the goal is 95 % below 16.7 ms (docs/PLAN.md, section 3). `speed-page.js` is the function itself, for a WebView2 or WKWebView.
     Eight layers need about 2.5 GB of free memory.
   - `node tests/e2e/screens.js <address>`: the pictures of the README and of the start page (`docs/images`, `wwwroot/img/landing-editor.webp`). Look at every picture before committing it.
@@ -50,18 +53,19 @@ Stack: ASP.NET Core on **.NET 10**, C#, **Razor Pages**, EF Core + **PostgreSQL*
 
 ```
 src/MatPixel
-  Program.cs                 composition root: services, cookie auth (+ MatIdentity), anonymous pages (Index, Editor, Login, Register), rate limit of the sign-in
+  Program.cs                 composition root: services, cookie auth (+ MatIdentity), anonymous pages (Index, Editor, View, Login, Register, Forgot, Reset), rate limit of the sign-in (counts POSTs)
   Infrastructure.cs          HealthCheck, TrustedProxies, Database (migrate, seed the administrator), SecurityHeaders (CSP), MaintenanceService
-  Data/                      Entities.cs (User, UserSession, SystemSetting), AppDbContext.cs, Migrations/
-  Services/                  Accounts/ and Auth/ (accounts, sessions, MatIdentity, GDPR), InstanceService, Ui (icons, logo), Menus, ListModels
+  Api/                       AppsApi (/api/apps/v1: the editor and programs on other devices), ImageEditApi (/api/provides/image.edit)
+  Data/                      Entities.cs, AppDbContext.cs, Migrations/
+  Services/                  Accounts/ and Auth/ (accounts, sessions, devices, MatIdentity, GDPR), Pictures/ (rows, versions, files in the volume), Editing/ (photos of other apps), Mail/, InstanceService, Ui, Menus, ListModels
   Platform/, MatPlatform/    MatPixelPlatform (the description) and the copy of the shared package (never edit)
-  Pages/                     Index (start page), Editor (_LayoutEditor: the whole window), Account/, Admin/, About
+  Pages/                     Index (start page), Editor (_LayoutEditor: the whole window), Pictures/, View (/v/{token}), Account/, Admin/, About
   Resources/Texts/           the text catalog (en + de); Js*.json are the texts of the JS modules
   wwwroot/js/pixel/          the editor: core/, ui/ (ui/tools/), workers/, editor.js – docs/EDITOR.md describes every module
   wwwroot/lib/, fonts/       ag-psd, UTIF, pako and the fonts of the text tool: unchanged, with versions and licences
   wwwroot/css/               app.css (pages), editor.css (the editor: docked, narrow, phone, floating)
   wwwroot/sw.js              service worker: the shell of the editor for offline use
-tests/MatPixel.Tests, tests/js, tests/e2e        docs/ PLAN.md, EDITOR.md, HOST.md, images/, mockups/, logo/
+tests/MatPixel.Tests, tests/js, tests/e2e        docs/ PLAN.md, EDITOR.md, HOST.md, SERVER.md, EDIT.md, images/, mockups/, logo/
 tools/                       icons.js, app-icons.js, shell.js
 ```
 
@@ -75,6 +79,7 @@ tools/                       icons.js, app-icons.js, shell.js
 - A blend mode, an adjustment and an effect exist twice (GLSL and JavaScript); `gpu.js` and `gpu-layers.js` compare them.
 - What is not finished yet is a session (`app.session`); whatever begins something else calls `app.settle()` first.
 - **What comes from a file may be anything:** it goes through `clean…`/`restore` before it is used.
+- **`/api/apps/v1` and `docs/EDIT.md` are contracts** with programs that are installed elsewhere: only ever add to them, and write it down first.
 - Every command is one entry in `ui/commands.js`; no key is handled elsewhere (except Space, Alt and Shift of the pointer).
 
 ## Conventions

@@ -29,7 +29,7 @@ RUN BUILD_DATE="${BuildDate:-$(date -u +%Y%m%d)}" && \
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 
 LABEL org.opencontainers.image.title="MatPixel" \
-      org.opencontainers.image.description="Bildeditor im Browser – Ebenen, Pinsel, Mischmodi, Verlauf, Export als PNG und JPG; Bilder bleiben auf dem Gerät" \
+      org.opencontainers.image.description="Bildeditor im Browser – Ebenen, Pinsel, Mischmodi, Text, PSD, Meine Bilder mit Versionen und Link; ohne Konto bleiben die Bilder auf dem Gerät" \
       org.opencontainers.image.source="https://github.com/Real-TTX/MatPixel"
 
 WORKDIR /app

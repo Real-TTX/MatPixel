@@ -36,9 +36,9 @@
 .mat-tile__media.mp-checker img { object-fit: contain; }
 .mp-tile-link { width: 12px; height: 12px; margin-right: 4px; vertical-align: -1px; color: var(--mat-accent-text); }
 .mp-space { margin-left: auto; align-self: center; color: var(--mat-text-muted); font-size: var(--mat-fs-sm); }
-.mp-picture { display: grid; place-items: center; min-height: 160px; border-radius: var(--mat-radius-lg) var(--mat-radius-lg) 0 0; overflow: hidden; }
-.mp-picture img { display: block; width: auto; height: auto; max-width: 100%; max-height: min(62vh, 640px); }
-.mp-picture__facts { margin: 0 0 var(--mat-space-3); font-size: var(--mat-fs-sm); }
+.mp-kept { display: grid; place-items: center; min-height: 160px; border-radius: var(--mat-radius-lg) var(--mat-radius-lg) 0 0; overflow: hidden; }
+.mp-kept img { display: block; width: auto; height: auto; max-width: 100%; max-height: min(62vh, 640px); }
+.mp-kept__facts { margin: 0 0 var(--mat-space-3); font-size: var(--mat-fs-sm); }
 .mp-version { display: inline-flex; align-items: center; gap: var(--mat-space-3); }
 .mp-version img { width: 48px; height: 36px; object-fit: contain; border-radius: var(--mat-radius-sm, 4px); }
 .mp-linkrow { display: flex; gap: var(--mat-space-2); }

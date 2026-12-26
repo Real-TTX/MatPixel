@@ -1,5 +1,5 @@
 {
-  "Landing.Description": { "en": "MatPixel – an image editor with layers in the browser: select, paint, write, adjust, and open and export PSD. Your pictures stay on your device.", "de": "MatPixel – ein Bildeditor mit Ebenen im Browser: auswählen, malen, schreiben, anpassen, PSD öffnen und exportieren. Deine Bilder bleiben auf deinem Gerät." },
+  "Landing.Description": { "en": "MatPixel – an image editor with layers in the browser: select, paint, write, adjust, and open and export PSD. Without an account your pictures stay on your device.", "de": "MatPixel – ein Bildeditor mit Ebenen im Browser: auswählen, malen, schreiben, anpassen, PSD öffnen und exportieren. Ohne Konto bleiben deine Bilder auf deinem Gerät." },
   "Landing.Kicker": { "en": "For your own server", "de": "Für deinen eigenen Server" },
   "Landing.Title": { "en": "An image editor in your browser", "de": "Ein Bildeditor in deinem Browser" },
   "Landing.Lead": { "en": "Open a photo, cut it, paint on layers, write on it and export it. No account, no upload.", "de": "Öffne ein Foto, schneide es zu, male auf Ebenen, schreib etwas dazu und exportiere es. Ohne Konto, ohne Hochladen." },
@@ -17,8 +17,8 @@
   "Landing.Files.Text": { "en": "Open and export them with their layers, besides PNG, JPG and WebP.", "de": "Mit ihren Ebenen öffnen und exportieren, dazu PNG, JPG und WebP." },
   "Landing.History.Title": { "en": "Undo everything", "de": "Alles rückgängig" },
   "Landing.History.Text": { "en": "Every step is in the history; one click brings you back.", "de": "Jeder Schritt steht im Verlauf; ein Klick bringt dich zurück." },
-  "Landing.Device.Title": { "en": "Stays on your device", "de": "Bleibt auf deinem Gerät" },
-  "Landing.Device.Text": { "en": "Pictures are edited and kept in your browser, also without a network.", "de": "Bilder werden in deinem Browser bearbeitet und aufbewahrt, auch ohne Netz." },
+  "Landing.Device.Title": { "en": "Your device or your server", "de": "Dein Gerät oder dein Server" },
+  "Landing.Device.Text": { "en": "Pictures stay in your browser, also without a network. With an account you keep them on the server, with versions and a link to view.", "de": "Bilder bleiben in deinem Browser, auch ohne Netz. Mit Konto liegen sie auf dem Server, mit Versionen und einem Link zum Ansehen." },
   "Errors.Home": { "en": "To the start page", "de": "Zur Startseite" },
   "Errors.General.Title": { "en": "Something went wrong", "de": "Etwas ist schiefgegangen" },
   "Errors.General.Text": { "en": "Please try again in a moment.", "de": "Bitte versuche es gleich noch einmal." },
