@@ -20,7 +20,7 @@ The page side is `wwwroot/js/pixel/ui/host.js`; `tests/e2e/host.js` is a small h
 ## Requests of the page
 
 All of them are under `/host/`, same origin, and carry the header `X-MatPixel: 1` (a foreign page cannot send it; only the event stream goes without, an `EventSource` has no headers: there the key of the window protects it). An answer that is not 2xx is `{ "error": "<code>" }`, with the codes
-`gone` (404, the file is not there any more), `away` (503, the drive or share cannot be reached), `denied` (403, no right to read or write), `changed` (409, see saving), `unreadable` (422), `failed` (500).
+`gone` (404, the file is not there any more), `away` (503, the drive, the share or the place cannot be reached), `denied` (403, no right to read or write), `changed` (409, see saving), `unreadable` (422), `failed` (500), and those of the places.
 
 A **file** is `{ "id": "k3…", "name": "Sommer.matpixel", "folder": "Bilder", "stamp": "…", "size": 123 }`. `id` is a name the app gives a path and keeps, also over a restart; the page never sees a path.
 `folder` is a short text for people. `stamp` changes whenever the content does.
@@ -41,6 +41,42 @@ A **file** is `{ "id": "k3…", "name": "Sommer.matpixel", "folder": "Bilder", "
 | `POST /host/show` `{ "page": "home" }` | 204. The person chose Start page (`home`), Settings (`settings`) or About (`about`) in the menu of the editor |
 | `POST /host/closed` | 204. The answer to the event `close` |
 
+## Places
+
+Besides the files of the computer there may be **places**: the pictures on a MatPixel server, the Drive of an account of MatCloud, the photos of MatPhoto. In the program they are its connections; in the browser the server
+answers the same requests below `/api/apps/v1/` instead of `/host/` and is itself the only place (`docs/SERVER.md`). The page side is `ui/places.js`. A file of a place is a file like every other: the same `id`, `stamp`, reading and
+writing. It carries `"place": { "kind": "server", "name": "pixel.example.com" }`.
+
+| Request | Answer |
+| --- | --- |
+| `GET places` | `{ "places": [{ "id": "p1", "kind": "server", "name": "pixel.example.com", "state": "ok", "saves": true, "folders": false, "search": true, "views": true }] }`. `kind`: `server`, `cloud` (MatCloud) or `photo` (MatPhoto). `state`: `ok`, `away` or `signin` (connect again). `saves`: a `.matpixel` can be put there. `views`: it takes the larger picture for a link. Answered at once from what is known |
+| `GET places/{place}/items?folder=&q=&offset=&limit=` | `{ "way": [{ "key": "…", "name": "Urlaub" }], "items": [{ "kind": "folder", "key": "…", "name": "…", "count": 12 }, { "kind": "file", "key": "…", "name": "Sommer.matpixel", "changed": "2026-12-26T10:00:00Z", "size": 123, "picture": "a1b2" }], "total": 40 }`: folders first, the newest files first; without `folder` the top; with `q` everything of the place. `limit` at most 200. `picture` changes with the picture and is `null` when there is none |
+| `GET places/{place}/pictures/{key}?v=a1b2` | a small picture, at most 320 px or what the place has. **Goes without the header** `X-MatPixel` (an `<img>` has none) |
+| `POST places/{place}/open` `{ "keys": ["…"] }` | the files, as `open` answers them |
+| `POST places/{place}/save-as` `{ "name": "Sommer", "folder": null }` | a file with the `stamp` `""`: nothing is written yet. A name that is taken gets a number when it is written; nothing is ever written over this way |
+| `PUT files/{id}/view` with a JPEG or PNG of at most 2048 px | the picture somebody sees who has a link (only places with `views`) |
+
+Two more codes: `signin` (401, the connection has to be made again) and `full` (507, no space left there).
+
+## Pictures of another app
+
+A file may be the photo of another app that wants a finished copy back (`docs/EDIT.md`). Then it carries
+`"edit": { "id": "…", "app": "MatPhoto", "title": "IMG_2041 (bearbeitet)", "place": "Sommer 2026", "saves": ["jpg", "png"], "url": null }` and the page shows "Save in MatPhoto". `url` leads back to the photo, when there is
+an address for a browser.
+
+| Request | Answer |
+| --- | --- |
+| `PUT edits/{id}` with the finished picture, `Content-Type: image/jpeg` or `image/png` | `{ "name": "IMG_2041 (bearbeitet).jpg", "place": "Sommer 2026", "url": null }`; saving once more replaces that copy. Codes as for a file |
+
+In the program these are photos opened from the place `photo` and orders of MatPhoto Desktop (`order.mpedit`, opened like a file). An `id` stays good after a restart.
+
+## The settings of the editor
+
+| Request | Answer |
+| --- | --- |
+| `GET settings` | `{ "value": { … }, "stamp": "…" }`: the tools with their settings, the two colours, the arrangement, the last export. `value` is `null` when there is nothing yet. The page checks every value |
+| `PUT settings` `{ "value": { … } }` | `{ "stamp": "…" }`; at most 64 KB. The last one wins. With a connection to MatCloud the program keeps them the same on every computer |
+
 ## Events of the app
 
 `GET /host/events` is an `EventSource`; every event has a name and JSON as data. The app keeps events until a page listens, so nothing is lost while the editor starts.
@@ -52,4 +88,7 @@ A **file** is `{ "id": "k3…", "name": "Sommer.matpixel", "folder": "Bilder", "
 | `paste` | `{}` | opens the picture on the clipboard as a new picture |
 | `changed` | `{ "file": file }` | a file that is open was changed by somebody else (another computer on the NAS): offers to load it again |
 | `theme` | `{ "theme": "light" }` | `light`, `dark` or `system`; sent every time a page connects. The look belongs to the settings of the app, the editor's own switch is hidden |
+| `places` | `{}` | asks for the places again: a connection came or went, or one can be reached again |
+| `browse` | `{ "place": "p1" }` | shows the dialog Open at this place |
+| `settings` | `{ "value": { … }, "stamp": "…" }` | somebody changed the settings of the editor on another computer: takes them over |
 | `close` | `{}` | puts the open pictures into the browser's storage and sends `POST /host/closed`; the app waits for that (10 seconds at most) before it ends. Nothing is asked: what is not saved is there again at the next start |
