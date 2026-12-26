@@ -220,7 +220,7 @@ Die Mac-App ist noch nicht bei Apple beglaubigt; dafür fehlt das Developer-ID-Z
 **Fertig, wenn** „In MatPixel öffnen“ in MatPhoto ein Foto öffnet und die Kopie danach im Album liegt.
 
 **Stand 26.12.2026: fertig.** Im Browser ist der Weg mit einem echten MatPhoto geprüft: Das Foto öffnet sich in voller Größe, „IMG_2041 (bearbeitet).jpg“ liegt danach im selben Album, das Original ist Byte für Byte
-unverändert, und noch einmal speichern ersetzt die Kopie.
+unverändert, und noch einmal speichern ersetzt die Kopie. Am PC ist derselbe Weg mit den Kernen von MatPhoto Desktop und MatPixel Desktop geprüft, ohne ihre Fenster.
 
 Dazu gekommen sind:
 
@@ -228,6 +228,8 @@ Dazu gekommen sind:
 - eine Frage statt stiller Verluste, wenn ein Bild auf dem Server inzwischen anderswo geändert wurde,
 - ein Link zum Ansehen mit Ablauf, wahlweise mit Herunterladen, auch per Mail,
 - Papierkorb, Speicherplatz je Konto und die Liste der verbundenen Geräte.
+
+**Nicht geprüft:** ein echtes MatCloud (nur ein nachgebautes), MatIdentity und ein echter Mailserver, RAW und HEIC auf dem Weg aus MatPhoto, Safari, und MatPhoto Desktop mit einem installierten MatPixel Desktop.
 
 ### 4. KI
 
