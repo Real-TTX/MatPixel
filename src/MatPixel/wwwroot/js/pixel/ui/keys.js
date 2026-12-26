@@ -6,13 +6,20 @@ export const isTyping = node => !!node?.closest?.('input:not([type=range]):not([
 
 // what works from inside a field, because no field needs it
 const EVERYWHERE = ['new', 'open', 'save', 'saveAs', 'export', 'shortcuts'];
+/** What belongs to the field somebody types into. */
+const OF_FIELD = ['undo', 'redo', 'cut', 'copy', 'paste', 'selectAll'];
 
 export function startKeys(app, state) {
   document.addEventListener('keydown', e => {
     if (e.defaultPrevented || e.isComposing || document.querySelector('dialog[open], .mp-menu')) { return; }
     if (e.key === 'Escape' && !app.panels) { app.setPanels(true); return; }
     const id = commandOf(e);
-    if (!id || (isTyping(e.target) && !EVERYWHERE.includes(id))) { return; }
+    if (!id) { return; }
+    if (isTyping(e.target) && !EVERYWHERE.includes(id)) {
+      // a menu of the system would take what the page leaves alone, and turn the picture while somebody writes
+      if (app.host?.draws('head') && (e.metaKey || e.ctrlKey) && !OF_FIELD.includes(id)) { e.preventDefault(); }
+      return;
+    }
     // arrows belong to a slider, Enter to a button that has the focus
     if (id === 'nudge' && e.target.closest('input, [role=slider], [role=tab], [role=group]')) { return; }
     if (id === 'apply' && e.target.closest('button, a, input, summary')) { return; }

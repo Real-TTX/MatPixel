@@ -14,7 +14,9 @@ import { openAdjust, openEffects, openFill, openFilter } from './card.js';
 
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 const inWindow = matchMedia('(display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay)');
-const RESERVED = ['ctrl+n', 'ctrl+w', 'ctrl+shift+n'];
+let reserved = ['ctrl+n', 'ctrl+w', 'ctrl+shift+n'];
+/** In an app no tab and no window of a browser wants these keys. */
+export const freeKeys = () => { reserved = []; };
 
 const always = () => true;
 const picture = app => !!app.doc;
@@ -157,10 +159,13 @@ const MARKS = { ctrl: '⌘', shift: '⇧', alt: '⌥', delete: '⌦', backspace:
 let layout = null;
 navigator.keyboard?.getLayoutMap?.().then(map => { layout = map; }).catch(() => { /* the names of an English keyboard */ });
 
-/** The key of a command as it is written on this keyboard ("Strg+Z", "⌘Z"), or ''. */
+/** The first key of a command that works here ('ctrl+z'), or undefined. */
+export const firstKey = id => COMMANDS[id].keys.find(k => inWindow.matches || !reserved.includes(k));
+
+/** It as it is written on this keyboard ("Strg+Z", "⌘Z"), or ''. */
 export function keyText(id) {
   if (id === 'nudge') { return t('Js.Key.Arrows'); }
-  const key = COMMANDS[id].keys.find(k => inWindow.matches || !RESERVED.includes(k));
+  const key = firstKey(id);
   if (!key) { return ''; }
   const parts = key.endsWith('++') ? [...key.slice(0, -2).split('+'), '+'] : key.split('+');
   const written = parts.map(p => {

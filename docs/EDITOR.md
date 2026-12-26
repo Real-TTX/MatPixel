@@ -69,10 +69,12 @@ effects (shadow, glow, outline) and the tiles they make, `mask` the mask `{ tile
 | `browse.js`, `share.js` | the dialogs for opening and saving at a place, and the link to view |
 | `sync.js` | brushes, colours and the arrangement are the same on every computer: what changed goes away after 2.5 s, what another computer changed arrives with a new stamp. Taking it over is not a change: only what differs from what the server has is sent (`known`) |
 | `host.js` | the app around the editor (MatPixel Desktop), `docs/HOST.md`. In a browser `app.host` is null |
+| `native.js` | the parts of the window the app around the editor draws itself (so far the header): sends what they show, does what somebody chose there |
 | `fonts.js` | the fonts of the text tool and those of this computer |
 | `commands.js` | every command once: text, icon, keys, when it can run, what it does. The menu, the buttons, the keyboard and the list of shortcuts read it |
 | `bars.js` | the header (file, pictures, zoom, export), the tools, the start card |
 | `colour.js`, `layers.js` | the panels: wheel, hex, colours of the picture; layers and history |
+| `menus.js` | what is in the menus: one list for the menu of the header and for the menus of an app |
 | `menu.js`, `dialog.js`, `dialogs.js`, `dom.js`, `theme.js`, `texts.js` | the menu, the dialogs (on MatUi), small helpers, light and dark |
 | `pointer.js`, `keys.js` | mouse, pen, fingers; the keyboard |
 | `drafts.js` | the open pictures in the browser (IndexedDB `matpixel`): written 0.9 s after a change, back after a reload or a crash. A picture belongs to one window |
@@ -96,6 +98,7 @@ else calls `app.settle()` first. The picture on the screen comes from `app.previ
 - **Docked (default)**, like the other Mat apps: header `.mp-head`, options `.mp-bar--options`, tools `.mp-bar--tools`, `.mp-side` with colour and layers. The canvas `.mp-stage` lies between them.
 - **Floating** (`.is-floating` on `.mp-ed`, menu "Floating bars", `app.setFloating`, kept in `localStorage` `mp-layout`): the canvas fills the window, the same parts are cards above it and make way
   for the brush (`.is-veiled`).
+- **Headless** (`.is-headless`, only inside an app that draws the header, `docs/HOST.md`): no `.mp-head`; undo, redo and the zoom stand at the end of the options (`barEnd`), nothing floats.
 - Below 1100 px colour and layers are drawers with buttons in the header; below 760 px the tools are at the bottom and colour and layers are sheets (a fitted picture moves into the part above them).
 - **Tab** hides everything but the picture.
 - `app.free()` is the part of the canvas nothing covers: fitting and zooming use it.

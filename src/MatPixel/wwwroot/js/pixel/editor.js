@@ -1,8 +1,9 @@
 /* The page /Editor: puts the canvas, the bars and the panels together. docs/EDITOR.md describes the parts. */
 import { App } from './ui/app.js';
-import { fileBar, greeting, outBar, picturesBar, toolBar, zoomBar } from './ui/bars.js';
+import { barEnd, fileBar, greeting, outBar, picturesBar, toolBar, zoomBar } from './ui/bars.js';
 import { startCards } from './ui/card.js';
 import { colourPanel } from './ui/colour.js';
+import { freeKeys } from './ui/commands.js';
 import { contextBar } from './ui/context.js';
 import { layersPanel } from './ui/layers.js';
 import { newPicture } from './ui/dialogs.js';
@@ -10,6 +11,7 @@ import { Drafts } from './ui/drafts.js';
 import { startFonts } from './ui/fonts.js';
 import { Host } from './ui/host.js';
 import { isTyping, startKeys } from './ui/keys.js';
+import { Head } from './ui/native.js';
 import { optionsBar } from './ui/options.js';
 import { Overlay } from './ui/overlay.js';
 import { startPointer } from './ui/pointer.js';
@@ -48,6 +50,7 @@ function start() {
   app.service = new Service(config.host ? '/host/' : '/api/apps/v1/');
   app.host = config.host ? new Host(app, app.service, config.host) : null;
   app.places = config.host || config.user ? new Places(app, app.service, config.host ? 'host' : 'web') : null;
+  if (app.host) { freeKeys(); }
   startClipboard(app);
 
   const wide = matchMedia('(min-width: 1100px)'), phone = matchMedia('(max-width: 759px)');
@@ -71,10 +74,13 @@ function start() {
   let tool = null;
   const overlay = new Overlay(app, canvas, o => tool[app.tool].paint?.(o));
   tool = makeTools(app, state, { redraw: () => overlay.draw(), overlay, stage });
-  const file = fileBar(app), pictures = picturesBar(app), out = outBar(app, sheets), tools = toolBar(app, state, sheets), options = optionsBar(app, state), zoom = zoomBar(app);
+  const tools = toolBar(app, state, sheets), options = optionsBar(app, state);
+  // the app around the editor may draw the header itself; without one only this row is left for undo and the zoom
+  const native = app.host?.draws('head') ? new Head(app, state) : null, head = native ? [] : [fileBar(app), picturesBar(app), zoomBar(app), outBar(app, sheets)];
+  if (native) { root.classList.add('is-headless'); options.append(barEnd(app, sheets)); }
   const back = el('button.mat-btn.mat-btn--secondary.mp-back', { hidden: true, onclick: () => app.setPanels(true) }, icon('eye'), t('Js.Panels.Show'));
   const drop = el('div.mp-drop', { hidden: true, 'aria-hidden': 'true' }, el('div.mp-drop__zone', { 'data-drop': 'open' }, icon('folder-open'), el('span', {}, t('Js.Drop.Open'))), el('div.mp-drop__zone', { 'data-drop': 'layer' }, icon('image-plus'), el('span', {}, t('Js.Drop.Layer'))));
-  root.append(greeting(app), el('header.mp-head', {}, file, pictures, zoom, out), options, tools, side, back, drop);
+  root.append(greeting(app), native ? '' : el('header.mp-head', {}, head), options, tools, side, back, drop);
   stage.append(contextBar(app, state));
   startCards(app, stage);
   startPointer(app, canvas, state, tool);
@@ -85,7 +91,7 @@ function start() {
   const openPicture = () => { root.classList.toggle('has-picture', !!app.picture); if (!app.picture) { sheets.close(); } };
   app.on('pictures', openPicture);
   app.on('panels', () => { root.classList.toggle('is-bare', !app.panels); back.hidden = app.panels; });
-  const arrange = () => { root.classList.toggle('is-floating', app.floating); };
+  const arrange = () => { root.classList.toggle('is-floating', app.floating && !native); };
   // the canvas changes its size with the arrangement; when it does not, the free part still did
   app.on('layout', () => { arrange(); if (app.picture?.fitted) { app.fit(); } });
   arrange();
@@ -96,14 +102,14 @@ function start() {
   // ---- the place for the picture ----------------------------------------------------------------------------------------------
 
   const shown = node => node.offsetWidth > 0 && node.offsetHeight > 0;
-  const floats = () => app.floating && !phone.matches;
+  const floats = () => app.floating && !native && !phone.matches;
   /** What of the canvas is free. The bars at the edges leave it alone; the floating ones cover its rim. */
   app.free = () => {
     const r = canvas.getBoundingClientRect(), gap = phone.matches ? 10 : 24;
     let [left, top, right, bottom] = [gap, gap, r.width - gap, r.height - gap];
     if (app.panels && floats()) {
       const at = node => node.getBoundingClientRect();
-      top = Math.max(at(file).bottom, shown(options) ? at(options).bottom : 0) - r.top + 16;
+      top = Math.max(at(head[0]).bottom, shown(options) ? at(options).bottom : 0) - r.top + 16;
       if (shown(tools)) { left = at(tools).right - r.left + 16; }
       if (wide.matches && shown(side)) { right = at(side).left - r.left - 16; }
     }
@@ -134,7 +140,7 @@ function start() {
   let near = null;
   state.veil = (e, radius) => {
     if (!e || !floats()) { for (const n of near || []) { n.node.classList.remove('is-veiled'); } near = null; return; }
-    near ??= [file, pictures, out, tools, options, zoom, ...side.children].filter(shown).map(node => ({ node, r: node.getBoundingClientRect() }));
+    near ??= [...head, tools, options, ...side.children].filter(shown).map(node => ({ node, r: node.getBoundingClientRect() }));
     for (const { node, r } of near) {
       const dx = Math.max(r.left - e.clientX, e.clientX - r.right, 0), dy = Math.max(r.top - e.clientY, e.clientY - r.bottom, 0);
       node.classList.toggle('is-veiled', Math.hypot(dx, dy) < radius + 16);
@@ -204,6 +210,8 @@ function start() {
       places: () => app.places.refresh(),
       async browse({ place }) { await app.places.refresh(); if (!document.querySelector('dialog[open]')) { await pick(app, false, place); } },
       settings: ({ value, stamp }) => sync.take(value, stamp),
+      run: ({ id }) => native?.run(id),
+      picture: ({ id, close }) => native?.picture(id, close),
       async close() { app.settle(); await drafts.finish(); await app.host.closed(); }
     });
     app.host?.state();

@@ -155,6 +155,7 @@
   "Js.Menu.Label": { "en": "Menu", "de": "Menü" },
   "Js.Menu.SignIn": { "en": "Sign in", "de": "Anmelden" },
   "Js.Menu.SignOut": { "en": "Sign out", "de": "Abmelden" },
+  "Js.Menu.File": { "en": "File", "de": "Datei" },
   "Js.Menu.Edit": { "en": "Edit", "de": "Bearbeiten" },
   "Js.Menu.Selection": { "en": "Selection", "de": "Auswahl" },
   "Js.Menu.Picture": { "en": "Image", "de": "Bild" },

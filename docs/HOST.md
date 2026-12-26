@@ -83,6 +83,23 @@ In the program these are photos opened from the place `photo` and orders of MatP
 | `GET settings` | `{ "value": { … }, "stamp": "…" }`: the tools with their settings, the two colours, the arrangement, the last export. `value` is `null` when there is nothing yet. The page checks every value |
 | `PUT settings` `{ "value": { … } }` | `{ "stamp": "…" }`; at most 64 KB. The last one wins. With a connection to MatCloud the program keeps them the same on every computer |
 
+## Parts the app draws
+
+The app may draw parts of the window itself. It names them in the configuration, `"host": { …, "native": ["head"] }`; the page leaves out exactly these and sends what they show. Without the list, or with a name the page does not
+know, the editor looks as it always does. So far there is one part, `head`: the menus, the open pictures, saving and export. The bar with the settings of the tool then also has undo, redo and the zoom, and the bars never float.
+
+The words come in the language of the page, the icons are names of its two sprites. The page sends one request after the other and only what is new, the last one counts; after a crash or a reload it sends everything again.
+
+| Request | Data |
+| --- | --- |
+| `POST /host/native/menus` | `{ "menus": [{ "id": "edit", "text": "Bearbeiten", "items": [ item, … ] }], "keys": { "ctrl+z": "undo", "b": "brush" } }`. An item is `{ "id": "undo", "text": "Rückgängig", "icon": "undo", "key": "ctrl+z", "keys": "Strg+Z" }` or `{ "line": true }` between two groups; `key` and `keys` (as they are written on this keyboard) are `null` for an item without one. `keys` beside the menus are all keys of the editor, for a key that does not reach the page: `ctrl` is ⌘ on a Mac, the names are those of `KeyboardEvent.key` in small letters |
+| `POST /host/native/head` | `{ "off": ["cut"], "on": ["lockLayer"], "marks": ["lockLayer", "switchMask"], "pictures": [{ "id": "4f…", "name": "Sommer", "unsaved": true }], "active": "4f…", "main": { "id": "export", "text": "Exportieren", "hint": "Exportieren … (Strg+E)" }, "saving": "saved", "text": "Auf diesem Computer gesichert", "typing": null }`. `off`: items that cannot be chosen now; `marks`: items that can have a tick, `on`: those that have it. `main`: the button on the right, `export` or for the photo of another app `give`. `saving`: `none`, `busy`, `saving`, `saved`, `failed` or `off`, `text` says it. `typing`: `dialog` while a question of the page waits for an answer (then it does nothing else), `field` while somebody writes, else `null` |
+| `PUT /host/native/pictures/{id}` | a small picture of an open one as a PNG, at most 144 px; sent again a moment after the picture changed |
+
+All of them are answered with 204. What somebody chooses goes back as an event: `run` `{ "id": "undo" }` for an item, `picture` `{ "id": "4f…", "close": false }` for an open picture. They count at once or not at all: the app
+does not keep them for a page that is not there yet. While `typing` is not `null`, undo, redo, cut, copy, paste and select all belong to the field: the app sends them to it the way the system does.
+After a click on its own part the app gives the keyboard back to the page.
+
 ## Events of the app
 
 `GET /host/events` is an `EventSource`; every event has a name and JSON as data. The app keeps events until a page listens, so nothing is lost while the editor starts.
@@ -97,4 +114,5 @@ In the program these are photos opened from the place `photo` and orders of MatP
 | `places` | `{}` | asks for the places again: a connection came or went, or one can be reached again |
 | `browse` | `{ "place": "p1" }` | shows the dialog Open at this place |
 | `settings` | `{ "value": { … }, "stamp": "…" }` | somebody changed the settings of the editor on another computer: takes them over |
+| `run`, `picture` | `{ "id": "undo" }`, `{ "id": "4f…", "close": false }` | what somebody chose in a part the app draws, see above |
 | `close` | `{}` | puts the open pictures into the browser's storage and sends `POST /host/closed`; the app waits for that (10 seconds at most) before it ends. Nothing is asked: what is not saved is there again at the next start |

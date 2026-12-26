@@ -2,12 +2,15 @@
 import { later } from './dom.js';
 
 export class Host {
-  constructor(app, service, { name, os, reads = [], writes = [] }) {
-    Object.assign(this, { app, service, name, os, reads, writes });
+  constructor(app, service, { name, os, reads = [], writes = [], native = [] }) {
+    Object.assign(this, { app, service, name, os, reads, writes, native });
     this.tell = later(250, () => this.state());
     this.told = '';
     app.on('pictures document busy saving files', this.tell);
   }
+
+  /** Does the app draw this part of the window itself? (native.js) */
+  draws(part) { return this.native.includes(part); }
 
   /** The dialog of the system: files, as places.js loads them. */
   async open(asLayer) { return this.load(await this.service.post('open', { asLayer })); }
@@ -28,7 +31,7 @@ export class Host {
     this.service.post('state', now).catch(e => { this.told = ''; console.warn('host', e); });
   }
 
-  /** What the app tells the page. on: { open(files), new(), paste(), changed(file), theme(name), places(), browse(place), settings(value), close() }. */
+  /** What the app tells the page. on: { open(files), new(), paste(), changed(file), theme(name), places(), browse(place), settings(value), run(id), picture(id, close), close() }. */
   listen(on) {
     const events = new EventSource('/host/events');
     // files and pictures come one after the other; everything else runs at once: "close" must not wait for a question somebody has not answered yet

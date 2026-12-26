@@ -1,5 +1,5 @@
 /* The editor inside an app (docs/HOST.md): a small host in Node stands between the browser and the server. It gives the page the property "host", answers /host/ with files of its own
-   and sends events; everything else comes from the server.   NODE_PATH=<folder with playwright-core> node tests/e2e/host.js <address> [--gpu] */
+   and sends events; everything else comes from the server.   NODE_PATH=<folder with playwright-core> node tests/e2e/host.js <address> [--gpu] [--out <folder>] */
 const http = require('http');
 const { launch, open, checks } = require('./lib');
 
@@ -10,6 +10,8 @@ const c = checks();
 const files = new Map(), asked = [], states = [], clipboard = { png: null };
 /** A place of the program (docs/HOST.md, Places): one folder, and what is saved goes into it; and the settings of the editor. */
 const cloud = { shown: false, kept: [], seen: [] }, settings = { value: null, stamp: '' };
+/** What the page tells of the part "head", when this host draws it: /Editor?native. */
+const drawn = { menus: null, head: null, small: new Map(), count: 0 };
 let listeners = [], next = null, count = 0, stamps = 0, refused = null;
 const put = (name, bytes) => { const id = `f${++count}`; files.set(id, { id, name, folder: 'Bilder', bytes, stamp: bytes ? `s${++stamps}` : '', preview: null }); return id; };
 const told = id => { const { bytes, preview, ...f } = files.get(id); return { ...f, size: bytes?.length ?? 0 }; };
@@ -60,7 +62,7 @@ const server = http.createServer((req, res) => {
     if (path === '/host/events') { res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' }); res.write(':\n\n'); listeners.push(res); res.on('close', () => { listeners = listeners.filter(r => r !== res); }); return; }
     if (path.startsWith('/host/')) {
       const [what, id, more] = path.slice(6).split('/');
-      const [status, value, headers = {}] = req.headers['x-matpixel'] !== '1' ? [403, { error: 'denied' }] : what === 'files' ? file(req.method, id, more, body, req.headers) : what === 'places' && id ? place(req.method, id, more, new URL(req.url, base).searchParams, body) : what === 'edits' ? (cloud.seen.push([id, req.headers['content-type'], body.length]), [200, { name: 'IMG_7 (bearbeitet).jpg', place: 'Sommer', url: null }]) : answers[`${req.method} ${what}`]?.(body) ?? [404, { error: 'failed' }];
+      const [status, value, headers = {}] = req.headers['x-matpixel'] !== '1' ? [403, { error: 'denied' }] : what === 'files' ? file(req.method, id, more, body, req.headers) : what === 'places' && id ? place(req.method, id, more, new URL(req.url, base).searchParams, body) : what === 'native' ? native(id, more, body) : what === 'edits' ? (cloud.seen.push([id, req.headers['content-type'], body.length]), [200, { name: 'IMG_7 (bearbeitet).jpg', place: 'Sommer', url: null }]) : answers[`${req.method} ${what}`]?.(body) ?? [404, { error: 'failed' }];
       const raw = Buffer.isBuffer(value);
       res.writeHead(status, { ...(value === undefined ? {} : { 'Content-Type': raw ? 'application/octet-stream' : 'application/json' }), ...headers });
       res.end(value === undefined ? undefined : raw ? value : JSON.stringify(value));
@@ -68,14 +70,62 @@ const server = http.createServer((req, res) => {
     }
     const answer = await fetch(base + req.url, { headers: { 'Accept-Language': 'de' } }), kind = answer.headers.get('content-type') || '';
     let bytes = Buffer.from(await answer.arrayBuffer());
-    if (path === '/Editor') { bytes = Buffer.from(bytes.toString('utf8').replace(/(<script[^>]*id="mp-config"[^>]*>)([\s\S]*?)(<\/script>)/, (_, a, json, z) => a + JSON.stringify({ ...JSON.parse(json), host: { name: 'MatPixel', os: 'windows', reads: ['heic'], writes: [] } }).replaceAll('<', '\\u003c') + z)); }
+    if (path === '/Editor') { bytes = Buffer.from(bytes.toString('utf8').replace(/(<script[^>]*id="mp-config"[^>]*>)([\s\S]*?)(<\/script>)/, (_, a, json, z) => a + JSON.stringify({ ...JSON.parse(json), host: { name: 'MatPixel', os: 'windows', reads: ['heic'], writes: [], ...(req.url.includes('native') ? { native: ['head'] } : {}) } }).replaceAll('<', '\\u003c') + z)); }
     const csp = answer.headers.get('content-security-policy');
     res.writeHead(answer.status, { 'Content-Type': kind, ...(csp ? { 'Content-Security-Policy': csp } : {}) });
     res.end(bytes);
   });
 });
 
+function native(what, id, body) {
+  drawn.count++;
+  if (what === 'pictures') { drawn.small.set(id, body); } else { drawn[what] = JSON.parse(body); }
+  return [204];
+}
+
 const wait = async (test, what, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end;) { if (await test()) { return c.ok(true, what); } await new Promise(r => setTimeout(r, 50)); } return c.ok(false, what); };
+
+/** The app draws the head itself: menus, open pictures, saving, export. */
+async function head(browser, url) {
+  const { context, page, problems } = await open(browser, url + '?native', { viewport: { width: 1280, height: 800 } }), off = id => drawn.head.off.includes(id), run = id => send('run', { id });
+  page.setDefaultTimeout(12000);
+  // an arrangement of another day does not count here
+  await page.evaluate(() => localStorage.setItem('mp-layout', 'floating')); await page.reload();
+  await page.waitForSelector('#mp-editor[data-ready]'); await wait(() => drawn.menus && drawn.head, 'menus and state arrive');
+  const items = drawn.menus.menus.flatMap(m => m.items).filter(i => !i.line);
+  c.equal(drawn.menus.menus.map(m => m.text), ['Datei', 'Bearbeiten', 'Auswahl', 'Bild', 'Ebene', 'Anpassungen', 'Filter', 'Ansicht'], 'the menus'); c.ok(items.every(i => i.id && i.text && !i.text.startsWith('Js.')), 'every item has a name and words');
+  c.equal(await page.evaluate(names => names.filter(n => !document.getElementById(`mat-i-${n}`)), items.map(i => i.icon)), [], 'every icon is in the sprites'); c.equal(new Set(items.map(i => i.id)).size, items.length, 'and every one is there once');
+  c.equal([items[0].key, items[0].keys, drawn.menus.keys['ctrl+z'], drawn.menus.keys.b], ['ctrl+n', 'Strg+N', 'undo', 'brush'], 'the keys, also those a browser keeps for itself');
+  c.ok(off('save') && !off('new') && drawn.head.active === null, 'without a picture there is nothing to save');
+
+  run('new'); await page.locator('dialog[open]').waitFor(); await wait(() => drawn.head.typing === 'dialog', 'the app knows of a question');
+  run('new'); send('picture', { id: 'nobody', close: true }); await page.waitForTimeout(300); c.equal(await page.locator('dialog[open]').count(), 1, 'and one question is enough');
+  await page.locator('dialog[open] .mat-btn--primary').click(); await wait(() => drawn.head.pictures.length === 1 && !drawn.head.typing && !off('save'), 'a new picture');
+  const first = drawn.head.active; await wait(() => drawn.small.get(first)?.subarray(1, 4).toString() === 'PNG', 'with a small picture');
+  c.equal([await page.locator('.mp-head').count(), await page.locator('.mp-ed.is-floating').count(), await page.evaluate(() => document.querySelector('.mp-stage').getBoundingClientRect().top)], [0, 0, 44], 'no header, nothing floats, one row above the picture');
+  c.equal(await page.locator('.mp-bar--end button:visible').evaluateAll(all => all.map(b => b.dataset.command || b.className)), ['undo', 'redo', 'zoomOut', 'mp-zoom', 'zoomIn', 'fit'], 'undo and the zoom stand beside the settings of the tool');
+  c.ok(await page.evaluate(() => { const r = document.querySelector('.mp-bar--end').getBoundingClientRect(); return r.right <= innerWidth && r.left > 700; }), 'at the right end');
+
+  run('addLayer'); await wait(() => !off('undo') && drawn.head.pictures[0].unsaved, 'a layer, and something to undo'); run('lockLayer'); await wait(() => drawn.head.on.includes('lockLayer') && drawn.head.marks.includes('lockLayer'), 'a tick');
+  run('undo'); run('undo'); await wait(() => off('undo') && !off('redo') && !drawn.head.on.length, 'undone'); run('nothing'); run('constructor');
+  await page.evaluate(() => matpixel.setTool('shape')); const field = page.locator('.mp-bar--options input[type=number]:visible').first(); await field.click(); await wait(() => drawn.head.typing === 'field', 'somebody writes');
+  c.equal(await page.evaluate(() => ['d', 'z'].map(key => { const e = new KeyboardEvent('keydown', { key, code: `Key${key.toUpperCase()}`, ctrlKey: true, bubbles: true, cancelable: true }); document.activeElement.dispatchEvent(e); return e.defaultPrevented; })), [true, false], 'the menu of a system does not take the keys of the picture then, but undo stays with the field');
+  await page.locator('.mp-canvas').click(); await wait(() => !drawn.head.typing, 'and is done');
+
+  await page.evaluate(() => matpixel.create({ name: 'Zwei', width: 300, height: 200, background: { r: 200, g: 30, b: 60 } })); await wait(() => drawn.head.pictures.length === 2 && drawn.head.active !== first, 'two pictures');
+  send('picture', { id: first, close: false }); await wait(() => drawn.head.active === first, 'back to the first');
+  const two = drawn.head.pictures.find(p => p.name === 'Zwei').id; send('picture', { id: two }); await wait(() => drawn.head.active === two, 'and again'); run('addLayer'); await wait(() => drawn.head.pictures.find(p => p.id === two).unsaved, 'with a change');
+  send('picture', { id: two, close: true }); await page.locator('dialog[open] .mat-btn--danger').click(); await wait(() => drawn.head.pictures.length === 1, 'the other one is closed, after a question');
+  await page.evaluate(() => { matpixel.picture.edit = { id: 'e1', app: 'MatPhoto', title: 'x', place: 'Sommer', saves: ['jpg'], url: null }; matpixel.emit('pictures'); }); await wait(() => drawn.head.main.id === 'give' && drawn.menus.menus[0].items.some(i => i.id === 'give' && i.text.includes('MatPhoto')), 'the photo of another app goes back there');
+  run('settings'); run('about'); await wait(() => asked.slice(-2).join() === 'settings,about', 'the pages of the app');
+
+  Object.assign(drawn, { menus: null, head: null }); drawn.small.clear(); await page.reload(); await wait(() => drawn.menus && drawn.head?.pictures.length === 1 && drawn.small.size === 1, 'after a reload everything is sent again');
+  // narrow: colour and layers open by buttons that would be in the header
+  await page.setViewportSize({ width: 900, height: 700 }); await page.locator('.mp-bar--end [data-sheet="layers"]').click(); await page.locator('.mp-panel--layers').waitFor();
+  const at = args.indexOf('--out'); if (at >= 0) { await page.screenshot({ path: `${args[at + 1]}/head-narrow.png` }); await page.setViewportSize({ width: 1280, height: 800 }); await page.screenshot({ path: `${args[at + 1]}/head.png` }); }
+  c.equal(problems, [], 'no errors of the page without a header');
+  await context.close().catch(() => {});
+}
 
 (async () => {
   await new Promise(done => server.listen(0, '127.0.0.1', done));
@@ -148,7 +198,9 @@ const wait = async (test, what, ms = 15000) => { for (const end = Date.now() + m
     // whoever leaves it at that is offered the file of somebody else
     await page.locator('dialog[open] .mat-btn--primary').click(); await page.locator('dialog[open]').waitFor({ state: 'detached' }); await wait(() => page.evaluate(s => matpixel.picture.file.stamp === s, own.stamp), 'and then can take it');
   } catch (e) { c.ok(false, `stopped: ${e.message.split('\n')[0]} (${/host\.js:(\d+)/.exec(e.stack)?.[1]})`); }
-  c.equal(problems.filter(p => !/409|401/.test(p)), [], 'no errors of the page');
-  await context.close().catch(() => {}); await browser.close().catch(() => {}); listeners.forEach(r => r.end()); server.close(); server.closeAllConnections?.();
+  c.equal(problems.filter(p => !/409|401/.test(p)), [], 'no errors of the page'); c.equal(drawn.count, 0, 'an app that draws nothing hears nothing of it');
+  await context.close().catch(() => {});
+  try { await head(browser, url); } catch (e) { c.ok(false, `the head stopped: ${e.message.split('\n')[0]} (${/host\.js:(\d+)/.exec(e.stack)?.[1]})`); }
+  await browser.close().catch(() => {}); listeners.forEach(r => r.end()); server.close(); server.closeAllConnections?.();
   c.done('host');
 })();

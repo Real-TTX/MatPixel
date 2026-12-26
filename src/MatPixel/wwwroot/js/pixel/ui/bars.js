@@ -1,17 +1,14 @@
-/* The bars: the file with undo, the open pictures, saving and export, the tools, the zoom; and the card that greets when nothing is open. The settings of the tool are in options.js. */
+/* The bars: the file with undo, the open pictures, saving and export, the tools, the zoom; and the card that greets when nothing is open. The settings of the tool are in options.js, what is
+   in the menu in menus.js. An app around the editor may draw the header itself (native.js). */
 import { el, icon, later, paintSmall } from './dom.js';
 import { t } from './texts.js';
 import { COMMANDS, hint, run } from './commands.js';
 import { closePicture } from './dialogs.js';
 import { openMenu } from './menu.js';
-import { ADJUSTS, commandButton } from './layers.js';
+import { mainMenu } from './menus.js';
+import { commandButton } from './layers.js';
 import { swatches } from './colour.js';
 import { TOOLS } from './app.js';
-
-const themes = [['light', 'Js.Theme.Light', 'sun'], ['dark', 'Js.Theme.Dark', 'moon'], ['system', 'Js.Theme.System', 'palette']];
-
-/** Phones have one arrangement and no keyboard. */
-const phone = () => matchMedia('(max-width: 759px)').matches;
 
 function logout() {
   const form = el('form', { method: 'post', action: '/Account/Logout', hidden: true, 'data-logout': true }, document.querySelector('[data-page-token] input').cloneNode());
@@ -19,41 +16,8 @@ function logout() {
   form.requestSubmit();
 }
 
-const commands = (...ids) => ids.map(id => (id === '-' ? id : { command: id }));
-
-/** Everything the editor can do, in the order of the menu. */
-function mainMenu(app) {
-  const { user, version } = app.config, { host } = app, theme = window.MatUi.theme.get(), can = id => COMMANDS[id].can(app);
-  const about = host ? { text: t('Js.Menu.About'), small: version, icon: 'info', run: () => host.show('about') }
-    : user ? { text: t('Js.Menu.About'), small: version, icon: 'info', href: '/About' } : { text: t('Js.Menu.Home'), small: version, icon: 'info', href: '/' };
-  const { picture } = app, { edit } = picture || {}, { page } = picture?.file?.place || {};
-  return [
-    ...commands('new', 'open', 'save', 'saveAs'),
-    edit && { command: 'give', text: t('Js.Cmd.Give', edit.app) }, edit?.url && { text: t('Js.Menu.Back', edit.app), icon: 'external', run: () => app.places ? app.places.visit(edit.url) : window.open(edit.url, '_blank', 'noopener') },
-    { command: 'export' }, can('share') && { command: 'share' }, page && { text: t('Js.Menu.Versions'), icon: 'history', run: () => app.places.visit(page) },
-    ...commands('close'),
-    app.doc && '-',
-    ...(app.doc ? [
-      { text: t('Js.Menu.Edit'), icon: 'edit', items: commands('undo', 'redo', '-', 'cut', 'copy', 'copyMerged', 'paste', 'clear', 'fillFore', '-', 'rename') },
-      { text: t('Js.Menu.Selection'), icon: 'square-dashed', items: commands('selectAll', 'deselect', 'invertSelection', 'feather', 'selectContent', '-', 'toLayer', 'cropSelection') },
-      { text: t('Js.Menu.Picture'), icon: 'image', items: commands('imageSize', 'canvasSize', '-', 'turnRight', 'turnLeft', 'turnHalf', 'flipH', 'flipV', '-', 'flatten') },
-      { text: t('Js.Menu.Layer'), icon: 'layers', items: [...commands('addLayer', 'addImage', 'addFill', 'duplicateLayer', 'mergeLayer', 'toPixels', '-', 'effects'),
-        ...(app.layer.mask ? commands('switchMask', 'invertMask', 'removeMask') : commands('addMask')), ...commands('lockLayer', '-', 'groupLayer', 'ungroup', 'layerUp', 'layerDown', '-', 'removeLayer')] },
-      { text: t('Js.Menu.Adjust'), icon: 'contrast', items: commands(...ADJUSTS) },
-      { text: t('Js.Menu.Filter'), icon: 'sparkles', items: commands('blur', 'sharpen', 'pixelate', 'noise') }] : []),
-    // on a phone there is no bar with the pictures
-    app.pictures.length > 1 && { text: t('Js.Panel.Pictures'), icon: 'image', items: app.pictures.map(p => ({ text: p.name, icon: 'image', checked: p === app.picture, run: () => app.select(p) })) },
-    '-',
-    user && { text: t('Js.Menu.Pictures'), icon: 'folder', href: '/Pictures' },
-    { text: t('Js.Menu.View'), icon: 'eye', items: [
-      ...(can('fit') ? commands('fit', 'actual', 'zoomIn', 'zoomOut', 'panels') : []), !phone() && { text: t('Js.Menu.Floating'), icon: 'layers', toggle: true, checked: app.floating, run: () => app.setFloating(!app.floating) },
-      // the app around the editor decides about light and dark
-      ...(host ? [] : ['-', { heading: t('Js.Theme.Title') }, ...themes.map(([value, text, mark]) => ({ text: t(text), icon: mark, checked: theme === value, run: () => window.MatUi.theme.set(value) }))])] },
-    !phone() && { command: 'shortcuts' }, '-',
-    host && { text: t('Js.Menu.Start'), icon: 'home', run: () => host.show('home') }, host && { text: t('Js.Menu.Settings'), icon: 'settings', run: () => host.show('settings') },
-    !user && !host && { text: t('Js.Menu.SignIn'), icon: 'login', href: '/Account/Login' }, about
-  ];
-}
+/** What somebody has to know about the keeping of the open pictures, or ''. */
+export const keptText = app => (app.busy ? t('Js.State.Busy') : { saving: t('Js.State.Saving'), saved: app.host ? t('Js.State.Kept') : t('Js.State.Saved'), failed: t('Js.State.Failed'), off: t('Js.State.Off') }[app.saving] || '');
 
 export function fileBar(app) {
   const logo = el('button.mp-logo', { 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': t('Js.Menu.Label'), title: t('Js.Menu.Label') }, icon('matpixel'), icon('chevron-down'));
@@ -66,7 +30,7 @@ export function fileBar(app) {
     node.querySelector('.mp-title-line').hidden = !app.picture;
     name.textContent = app.picture?.name || '';
     title.classList.toggle('is-unsaved', !!app.picture && app.isUnsaved(app.picture));
-    const text = app.busy ? t('Js.State.Busy') : { saving: t('Js.State.Saving'), saved: app.host ? t('Js.State.Kept') : t('Js.State.Saved'), failed: t('Js.State.Failed'), off: t('Js.State.Off') }[app.saving] || '';
+    const text = keptText(app);
     savedText.textContent = text;
     saved.title = text;
     saved.dataset.state = app.busy ? 'busy' : app.saving;
@@ -76,6 +40,28 @@ export function fileBar(app) {
   app.on('pictures busy saving files changed', show);
   show();
   return node;
+}
+
+/** Keeps picture.small of every open picture as it looks now, a moment later. show(picture): there is a new one. The others need one only when they have none yet (drafts.js brings theirs along). */
+export function keepSmall(app, show) {
+  const drawn = new WeakMap();      // picture → the document its small one shows
+  const draw = later(500, async () => {
+    const { engine } = app;
+    for (const picture of [...app.pictures]) {
+      const { doc } = picture.history;
+      if (drawn.get(picture) === doc) { continue; }
+      if (picture !== app.picture && picture.small) { if (!drawn.has(picture)) { drawn.set(picture, doc); show(picture); } continue; }
+      if (engine.gpu.lost) { return; }
+      if (engine.stroke) { draw(); return; }
+      await engine.prepare(doc);
+      const small = await engine.small(doc, doc.layers, 144);
+      if (!small || picture.history.doc !== doc) { continue; }
+      picture.small = small;
+      drawn.set(picture, doc);
+      show(picture);
+    }
+  });
+  app.on('pictures document', draw);
 }
 
 export function picturesBar(app) {
@@ -107,31 +93,24 @@ export function picturesBar(app) {
     node.hidden = !app.pictures.length;
   }
 
-  // The small picture of what is shown follows a moment later; the others need one only when they have none yet (drafts.js brings theirs along).
-  const draw = later(500, async () => {
-    const { engine } = app;
-    for (const picture of [...app.pictures]) {
-      const { doc } = picture.history, tile = tiles.get(picture);
-      if (!tile || tile.drawn === doc || (picture !== app.picture && picture.small)) { if (tile && !tile.drawn) { paintSmall(tile.canvas, picture.small); tile.drawn = doc; } continue; }
-      if (engine.gpu.lost) { return; }
-      if (engine.stroke) { draw(); return; }
-      await engine.prepare(doc);
-      const small = await engine.small(doc, doc.layers, 144);
-      if (!small || picture.history.doc !== doc) { continue; }
-      picture.small = small;
-      paintSmall(tile.canvas, small);
-      tile.drawn = doc;
-    }
-  });
-  app.on('pictures', () => { show(); draw(); });
-  app.on('document', draw);
+  keepSmall(app, picture => { const tile = tiles.get(picture); if (tile) { paintSmall(tile.canvas, picture.small); } });
+  app.on('pictures', show);
   show();
   return node;
 }
 
 const initials = name => name.trim().split(/\s+/).filter((w, i, all) => i === 0 || i === all.length - 1).map(w => [...w][0].toUpperCase()).join('');
 
-/** Saving and export, and on narrow windows the buttons that open the panels on the right. */
+/** On narrow windows colour and layers are drawers: the buttons that open them. */
+export function panelButtons(sheets) {
+  return [['colour', t('Js.Panel.Colour'), 'palette'], ['layers', t('Js.Panel.Layers'), 'layers']].map(([name, text, mark]) =>
+    el('button.mp-btn.mp-only-narrow', { title: text, 'aria-label': text, 'aria-expanded': 'false', 'data-sheet': name, onclick: () => sheets.toggle(name) }, icon(mark)));
+}
+
+/** Undo, redo and the zoom beside the settings of the tool, when the header belongs to the app around the editor. */
+export const barEnd = (app, sheets) => el('div.mp-bar.mp-bar--end', {}, panelButtons(sheets), commandButton(app, 'undo'), commandButton(app, 'redo'), el('span.mp-bar__line'), zoomBar(app));
+
+/** Saving and export. */
 export function outBar(app, sheets) {
   // a photo of another app: the first thing to do is giving it back
   const button = el('button.mat-btn.mat-btn--primary.mp-export', { onclick: () => run(app, app.picture?.edit ? 'give' : 'export') }), show = () => {
@@ -143,11 +122,10 @@ export function outBar(app, sheets) {
   };
   app.on('pictures', show);
   show();
-  const panel = (name, text, mark) => el('button.mp-btn.mp-only-narrow', { title: text, 'aria-label': text, 'aria-expanded': 'false', 'data-sheet': name, onclick: () => sheets.toggle(name) }, icon(mark));
   const { user } = app.config;
   const person = user && el('button.mp-avatar', { title: user.name, 'aria-label': t('Js.Menu.Account'), 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: () => openMenu(app, person, [
     { text: user.name, small: user.email, icon: 'user', href: '/Account' }, { text: t('Js.Menu.Pictures'), icon: 'folder', href: '/Pictures' }, '-', { text: t('Js.Menu.SignOut'), icon: 'logout', run: logout }], { end: true }) }, initials(user.name));
-  return el('div.mp-bar.mp-bar--out', {}, panel('colour', t('Js.Panel.Colour'), 'palette'), panel('layers', t('Js.Panel.Layers'), 'layers'), commandButton(app, 'save'), button, person);
+  return el('div.mp-bar.mp-bar--out', {}, panelButtons(sheets), commandButton(app, 'save'), button, person);
 }
 
 export function toolBar(app, state, sheets) {
