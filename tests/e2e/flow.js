@@ -385,7 +385,7 @@ const parts = {
 
   /** Formats besides the ones with layers: TIFF in, WebP and JPG out and in again, a broken file of every kind. */
   async formats(page) {
-    const pick = async (name, buffer) => { const n = await page.evaluate(() => matpixel.pictures.length), [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Control+o')]); await chooser.setFiles({ name, mimeType: '', buffer }); await page.waitForFunction(k => matpixel.pictures.length === k + 1 && !matpixel.busy, n, { timeout: 20000 }); await idle(page); };
+    const pick = async (name, buffer) => { await page.waitForFunction(() => !matpixel.busy); const n = await page.evaluate(() => matpixel.pictures.length), [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Control+o')]); await chooser.setFiles({ name, mimeType: '', buffer }); await page.waitForFunction(k => matpixel.pictures.length === k + 1 && !matpixel.busy, n, { timeout: 20000 }); await idle(page); };
     await pick('Scan.tif', tiff(300, 200)); c.equal([(await state(page)).w, (await state(page)).h, await pixel(page, 20, 100), await pixel(page, 280, 100)], [300, 200, [220, 30, 40, 255], [30, 60, 210, 255]], 'a TIFF');
     await pick('Hochkant.tiff', tiff(300, 200, 6)); c.equal([(await state(page)).w, (await state(page)).h, await pixel(page, 100, 20), await pixel(page, 100, 280)], [200, 300, [220, 30, 40, 255], [30, 60, 210, 255]], 'a TIFF that has to be turned');
     for (const [format, ending] of [['WebP', 'webp'], ['JPG', 'jpg'], ['PNG', 'png']]) {

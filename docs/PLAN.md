@@ -1,6 +1,6 @@
 # MatPixel: Bauplan
 
-Stand 26.12.2026. **Etappe 1 (Kern) ist fertig**, siehe [Abschnitt 7](#7-etappen). Name und Akzentfarbe (`#ff5470`) sind Vorschläge.
+Stand 26.12.2026. **Etappe 1 (Kern) und Etappe 2 (Version 1 ohne Konto) sind fertig**, siehe [Abschnitt 7](#7-etappen). Name und Akzentfarbe (`#ff5470`) sind Vorschläge.
 
 MatPixel ist ein Bildeditor mit Ebenen für Windows, macOS und den Browser: so direkt wie Paint.NET, aber modern. Er arbeitet ohne Konto und ohne Server mit
 Dateien auf dem eigenen Computer und lässt sich mit NAS, eigenem Server, MatCloud und MatPhoto verbinden.
@@ -15,7 +15,7 @@ Die Entwürfe vom Anfang liegen in [mockups/](mockups). Die Fotos darin stammen 
 | --- | --- | --- |
 | Fenster | **Angedockt wie in den anderen Mat-Apps:** Kopfleiste oben, Werkzeuge links, Farbe und Ebenen rechts. **Schwebende Leisten** über dem ganzen Bild gibt es als Schalter im Menü. | entschieden 26.12.2026 (vorher: nur schwebend) |
 | Aufteilung | Foto verbessern (Licht, Farbe, Himmel, Looks) gehört nach **MatPhoto**. Ebenen, Malen, Auswahl, Freistellen und Text gehören nach **MatPixel**. | entschieden 25.12.2026 |
-| Technik | **Ein Editor für alles**, siehe Abschnitt 3. | Vorschlag |
+| Technik | **Ein Editor für alles**, siehe Abschnitt 3. | umgesetzt in Etappe 1 und 2 |
 
 Abgrenzung zu den Nachbarn:
 
@@ -125,7 +125,7 @@ prüft ein Test in Etappe 2.
 | Kopfleiste | Logo mit Menü, Name, Speicherstand, Rückgängig und Wiederholen; geöffnete Bilder als kleine Vorschauen; Zoom; Exportieren, später Teilen |
 | darunter | die Einstellungen des Werkzeugs in einer Zeile |
 | links | Werkzeuge, darunter Vorder- und Hintergrundfarbe |
-| am Motiv | eine kurze Leiste mit dem, was zur Auswahl passt (Etappe 2) |
+| am Motiv | eine kurze Leiste mit dem, was zur Auswahl passt |
 | rechts | Farbe, darunter Ebenen und Verlauf |
 
 - **Schwebende Leisten** (Menü): dieselben Teile als Karten über dem Bild, das dann das ganze Fenster füllt. Beim Malen werden sie durchlässig, sobald der Pinsel ihnen nahekommt. Die Wahl bleibt gespeichert.
@@ -191,6 +191,8 @@ Sicherung im Browser (auch nach Absturz und ohne Netz), installierbar als PWA, H
 3. Im Browser als PWA, auch offline.
 
 **Fertig, wenn** du ein Bild am PC anlegst, im Browser weiterbearbeitest und beide dasselbe zeigen.
+
+@@STAND2@@
 
 ### 3. Verbindungen
 

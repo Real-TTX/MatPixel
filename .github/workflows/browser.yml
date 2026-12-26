@@ -24,6 +24,7 @@ jobs:
         include:
           - { name: graphics, run: 'node tests/e2e/gpu.js $A; node tests/e2e/gpu-layers.js $A' }
           - { name: tools, run: 'node tests/e2e/flow.js $A --out shots start paint layers selection move text shapes adjust masks sizes stamp' }
+          - { name: photo, run: 'node tests/e2e/flow.js $A --out shots photo' }
           - { name: files, run: 'node tests/e2e/flow.js $A --out shots save formats handles colours files floating phone; node tests/e2e/host.js $A' }
     name: ${{ matrix.name }}
     services:
@@ -82,7 +83,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: shots-files, path: shots }
       - name: Krita and GIMP
-        run: apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends krita gimp python3-gi gir1.2-gimp-3.0 imagemagick unzip xvfb >/dev/null
+        run: apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends krita gimp python3-gi gir1.2-gimp-3.0 imagemagick unzip xvfb xauth >/dev/null
       - name: Open our files
         shell: bash
         run: bash tests/e2e/others.sh shots others
