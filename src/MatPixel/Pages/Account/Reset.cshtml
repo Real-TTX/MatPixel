@@ -1,0 +1,35 @@
+@page "/Account/Reset"
+@model MatPixel.Pages.Account.ResetModel
+@{
+    Layout = "_LayoutAuth";
+    ViewData["Title"] = L["Password.New"].Value;
+}
+
+<div class="mat-auth__card">
+    <div class="mat-auth__brand">
+        @Ui.Logo("lg")
+        <h1>@L["Password.New"]</h1>
+        @if (!Model.Valid)
+        {
+            <p class="mat-muted">@L["Forgot.Expired"]</p>
+        }
+    </div>
+    @if (Model.Valid)
+    {
+        <form class="mat-form" method="post" novalidate>
+            <input type="hidden" name="Token" value="@Model.Token" />
+            <partial name="_FormSummary" model="ViewData.ModelState" />
+            <mp-field name="New" kind="password" label="@L["Password.New"]" required autocomplete="new-password" minlength="@PasswordService.MinLength" hint="@L["Account.Password.Hint", PasswordService.MinLength]" autofocus msg-required="@L["Password.New.Required"]" />
+            <mp-field name="Repeat" kind="password" label="@L["Password.Repeat"]" required autocomplete="new-password" msg-required="@L["Password.Repeat.Required"]" />
+            <div class="mat-btn-row mat-btn-row--plain">
+                <button type="submit" class="mat-btn mat-btn--primary mat-btn--block">@Ui.Icon("lock")<span>@L["Common.Save"]</span></button>
+            </div>
+        </form>
+    }
+    else
+    {
+        <div class="mat-btn-row mat-btn-row--plain">
+            <a class="mat-btn mat-btn--primary mat-btn--block" href="/Account/Forgot">@Ui.Icon("mail")<span>@L["Forgot.Again"]</span></a>
+        </div>
+    }
+</div>

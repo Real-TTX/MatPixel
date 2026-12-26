@@ -1,0 +1,34 @@
+@page "/v/{token}"
+@model MatPixel.Pages.ViewModel
+@{
+    Layout = "_LayoutAuth";
+    ViewData["Title"] = Model.Picture?.Name ?? L["View.Gone"].Value;
+    ViewData["AuthClass"] = "mp-view";
+}
+@* What somebody with the link of a picture sees. *@
+@if (Model.Picture is { } p)
+{
+    <figure class="mp-view__picture mp-checker">
+        <img src="/v/@Model.Token?handler=Picture&amp;v=@p.Version" alt="@p.Name" width="@p.Width" height="@p.Height" />
+    </figure>
+    <div class="mp-view__foot">
+        <div>
+            <h1>@p.Name</h1>
+            <p class="mp-muted">@L["View.By", p.By]</p>
+        </div>
+        @if (p.Download)
+        {
+            <a class="mat-btn mat-btn--primary" href="/v/@Model.Token?handler=Download" download>@Ui.Icon("download")<span>@L["View.Download"]</span></a>
+        }
+    </div>
+}
+else
+{
+    <div class="mat-auth__card">
+        <div class="mat-auth__brand">
+            @Ui.Logo("lg")
+            <h1>@L["View.Gone"]</h1>
+            <p class="mat-muted">@L["View.Gone.Text"]</p>
+        </div>
+    </div>
+}

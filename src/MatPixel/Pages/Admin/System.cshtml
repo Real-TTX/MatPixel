@@ -13,6 +13,7 @@
                 <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("settings")@L["System.Settings"]</h2></div>
                 <div class="mat-card__body mat-form">
                     <mp-field name="RegistrationOpen" kind="switch" label="@L["System.RegistrationOpen"]" value="@Model.RegistrationOpen.ToString()" hint="@L["System.RegistrationOpen.Hint"]" />
+                    <mp-field name="SpacePerUserMb" kind="number" label="@L["System.Space"]" value="@Model.SpacePerUserMb" min="0" max="@InstanceService.MaxSpaceMb" hint="@L["System.Space.Hint"]" />
                 </div>
             </div>
             <mp-buttons save="@L["Common.Save"]" back="/Editor" />
@@ -27,6 +28,7 @@
                     <dt>@L["System.Database"]</dt><dd class="mat-mono">@Model.Database</dd>
                     <dt>@L["Users.Title"]</dt><dd>@Model.Counts.Users</dd>
                     <dt>@L["System.ActiveLast7Days"]</dt><dd>@Model.Counts.ActiveLast7Days</dd>
+                    <dt>@L["Pictures.Title.All"]</dt><dd>@Model.Counts.Pictures · @Ui.Bytes(Model.Counts.PictureBytes)</dd>
                 </dl>
             </div>
         </div>

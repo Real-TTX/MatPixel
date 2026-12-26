@@ -1,0 +1,33 @@
+@page "/Account/Forgot"
+@model MatPixel.Pages.Account.ForgotModel
+@{
+    Layout = "_LayoutAuth";
+    ViewData["Title"] = L["Forgot.Title"].Value;
+}
+
+<div class="mat-auth__card">
+    <div class="mat-auth__brand">
+        @Ui.Logo("lg")
+        <h1>@L["Forgot.Title"]</h1>
+        <p class="mat-muted">@L[Model.Sent ? "Forgot.Sent" : "Forgot.Text"]</p>
+    </div>
+    @if (Model.Sent)
+    {
+        <div class="mat-btn-row mat-btn-row--plain">
+            <a class="mat-btn mat-btn--secondary mat-btn--block" href="/Account/Login?local=1">@Ui.Icon("back")<span>@L["Account.Login.Title"]</span></a>
+        </div>
+    }
+    else
+    {
+        <form class="mat-form" method="post" novalidate>
+            <partial name="_FormSummary" model="ViewData.ModelState" />
+            <mp-field name="Email" kind="email" label="@L["Account.Email"]" required autocomplete="username" inputmode="email" value="@Model.Email" autofocus msg-required="@L["Account.Login.Email.Required"]" />
+            <div class="mat-btn-row mat-btn-row--plain">
+                <button type="submit" class="mat-btn mat-btn--primary mat-btn--block">@Ui.Icon("mail")<span>@L["Forgot.Send"]</span></button>
+            </div>
+            <div class="mat-btn-row mat-btn-row--plain">
+                <a class="mat-btn mat-btn--block" href="/Account/Login?local=1">@Ui.Icon("back")<span>@L["Common.Back"]</span></a>
+            </div>
+        </form>
+    }
+</div>

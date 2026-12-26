@@ -54,6 +54,10 @@
         <mp-field name="Email" kind="email" label="@L["Account.Email"]" required autocomplete="username" inputmode="email" value="@Model.Email" autofocus msg-required="@L["Account.Login.Email.Required"]" />
         <mp-field name="Password" kind="password" label="@L["Account.Password"]" required autocomplete="current-password" msg-required="@L["Account.Login.Password.Required"]" />
         <mp-field name="Remember" kind="check" label="@L["Account.Login.Remember"]" value="@Model.Remember.ToString()" />
+        @if (Model.CanReset)
+        {
+            <p class="mp-forgot"><a href="/Account/Forgot">@L["Forgot.Title"]</a></p>
+        }
         <div class="mat-btn-row mat-btn-row--plain">
             <button type="submit" class="mat-btn mat-btn--primary mat-btn--block">@Ui.Icon("login")<span>@L["Account.Login.Title"]</span></button>
         </div>

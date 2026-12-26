@@ -1,0 +1,128 @@
+@page "/Pictures/Edit/{key}"
+@model MatPixel.Pages.Pictures.EditModel
+@{
+    var p = Model.Picture;
+    ViewData["Title"] = p.Name;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["Pictures.Title"].Value, "/Pictures"), (p.Name, null) };
+    ViewData["NoNewButton"] = true;
+}
+
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-7 mp-stack">
+        <div class="mat-card">
+            <div class="mp-picture mp-checker">
+                <img src="/Pictures/Edit/@p.Key?handler=View&amp;v=@p.Version" alt="@p.Name" width="@p.Width" height="@p.Height" />
+            </div>
+            <div class="mat-card__body">
+                <p class="mp-muted mp-picture__facts">@p.Width × @p.Height · @Ui.Bytes(p.Size) · @Dates.Stamp(p.Saved, Model.Zone)</p>
+                @if (p.Trashed is null)
+                {
+                    <div class="mat-btn-row mat-btn-row--plain">
+                        <a class="mat-btn mat-btn--primary" href="/Editor#picture=@p.Key">@Ui.Icon("brush")<span>@L["Pictures.Open"]</span></a>
+                        <a class="mat-btn mat-btn--secondary" href="/Pictures/Edit/@p.Key?handler=Png" download>@Ui.Icon("download")<span>PNG</span></a>
+                        <a class="mat-btn mat-btn--secondary" href="/Pictures/Edit/@p.Key?handler=File" download>@Ui.Icon("layers")<span>.matpixel</span></a>
+                    </div>
+                }
+            </div>
+        </div>
+
+        @if (Model.Versions.Count > 1 && p.Trashed is null)
+        {
+            <div class="mat-card">
+                <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("clock")@L["Versions.Title"]</h2></div>
+                <div class="mat-card__body">
+                    <form method="post" asp-page-handler="Version" asp-route-key="@p.Key">
+                        <mp-table caption="@L["Versions.Title"]">
+                            <thead><tr><th scope="col">@L["Pictures.Saved"]</th><th scope="col">@L["Versions.From"]</th><th scope="col">@L["Pictures.Size"]</th><th scope="col"><span class="mat-sr-only">@L["Common.Actions"]</span></th></tr></thead>
+                            <tbody>
+                                @foreach (var v in Model.Versions)
+                                {
+                                    <tr>
+                                        <td data-label="@L["Pictures.Saved"]"><span class="mp-version">@if (v.Small is { } small) { <img class="mp-checker" src="/Pictures/Edit/@p.Key?handler=Small&amp;number=@v.Number&amp;v=@small" alt="" width="48" height="36" loading="lazy" /> }<span>@Dates.Stamp(v.Saved, Model.Zone)</span></span></td>
+                                        <td data-label="@L["Versions.From"]">@(v.Device ?? L["Versions.Browser"].Value)</td>
+                                        <td data-label="@L["Pictures.Size"]">@Ui.Bytes(v.Size)</td>
+                                        <td class="mat-table__cell-actions">
+                                            @if (v.Current)
+                                            {
+                                                <span class="mat-pill mat-pill--ok">@L["Versions.Current"]</span>
+                                            }
+                                            else
+                                            {
+                                                <div class="mat-table__actions">
+                                                    <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="/Pictures/Edit/@p.Key?handler=File&amp;number=@v.Number" download aria-label="@L["Versions.Download"]" data-tip="@L["Versions.Download"]">@Ui.Icon("download")</a>
+                                                    <button type="submit" name="number" value="@v.Number" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" aria-label="@L["Versions.Restore"]" data-tip="@L["Versions.Restore"]">@Ui.Icon("restore")</button>
+                                                </div>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </mp-table>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="mat-col-12 mat-col-lg-5 mp-stack">
+        @if (p.Trashed is { } trashed)
+        {
+            <div class="mat-card">
+                <div class="mat-card__body">
+                    <p>@L["Trash.Until", Dates.Stamp(trashed.AddDays(MatPixel.Services.Pictures.PictureService.TrashDays), Model.Zone)]</p>
+                    <form class="mat-btn-row mat-btn-row--plain" method="post">
+                        <button type="submit" class="mat-btn mat-btn--primary" formaction="/Pictures/Edit/@p.Key?handler=Restore">@Ui.Icon("restore")<span>@L["Trash.Restore"]</span></button>
+                        <a class="mat-btn mat-btn--secondary mp-btn-collapse" href="/Pictures/Trash" aria-label="@L["Common.Back"]" data-tip="@L["Common.Back"]">@Ui.Icon("back")<span>@L["Common.Back"]</span></a>
+                        <span class="mat-btn-row__spacer"></span>
+                        <button type="submit" class="mat-btn mat-btn--danger mp-btn-collapse" formaction="/Pictures/Edit/@p.Key?handler=Erase" data-confirm="@L["Trash.EraseConfirm", p.Name]" data-confirm-ok="@L["Trash.Erase"]" aria-label="@L["Trash.Erase"]" data-tip="@L["Trash.Erase"]">@Ui.Icon("trash")<span>@L["Trash.Erase"]</span></button>
+                    </form>
+                </div>
+            </div>
+        }
+        else
+        {
+            <form class="mat-form" method="post" novalidate>
+                <partial name="_FormSummary" model="ViewData.ModelState" />
+                <div class="mat-card">
+                    <div class="mat-card__body mat-form">
+                        <mp-field name="Name" label="@L["Common.Name"]" required value="@Model.Name" maxlength="@MatPixel.Services.Pictures.PictureService.MaxName" msg-required="@L["Pictures.Name.Required"]" />
+                    </div>
+                </div>
+                <mp-buttons save="@L["Common.Save"]" back="/Pictures" delete-handler="Delete" delete-label="@L["Common.Delete"]" delete-confirm="@L["Pictures.DeleteConfirm", p.Name]" />
+            </form>
+
+            <div class="mat-card" id="link">
+                <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("link")@L["Share.Title"]</h2></div>
+                <div class="mat-card__body mat-form">
+                    @if (Model.LinkUrl is { } url)
+                    {
+                        <div class="mp-linkrow">
+                            <input class="mat-input" id="link-url" value="@url" readonly aria-label="@L["Share.Title"]" />
+                            <button type="button" class="mat-btn mat-btn--secondary" data-copy="#link-url">@Ui.Icon("copy")<span>@L["Share.Copy"]</span></button>
+                        </div>
+                        <p class="mp-muted">@L["Share.Views", Model.Link!.Views]</p>
+                    }
+                    <form class="mat-form" method="post" action="/Pictures/Edit/@p.Key?handler=Link">
+                        <mp-field name="Download" kind="switch" label="@L["Share.Download"]" value="@Model.Download.ToString()" />
+                        <mp-field name="Days" kind="select" label="@L["Share.Until"]" value="@Model.Days" options="Model.DayChoices" />
+                        <div class="mat-btn-row mat-btn-row--plain">
+                            <button type="submit" class="mat-btn @(Model.Link is null ? "mat-btn--primary" : "mat-btn--secondary")">@Ui.Icon(Model.Link is null ? "link" : "save")<span>@L[Model.Link is null ? "Share.Create" : "Common.Save"]</span></button>
+                            @if (Model.Link is not null)
+                            {
+                                <span class="mat-btn-row__spacer"></span>
+                                <button type="submit" class="mat-btn mat-btn--danger mp-btn-collapse" formaction="/Pictures/Edit/@p.Key?handler=Unlink" data-confirm="@L["Share.EndConfirm"]" data-confirm-ok="@L["Share.End"]" aria-label="@L["Share.End"]" data-tip="@L["Share.End"]">@Ui.Icon("x")<span>@L["Share.End"]</span></button>
+                            }
+                        </div>
+                    </form>
+                    @if (Model.Link is not null && Model.CanMail)
+                    {
+                        <form class="mat-form" method="post" action="/Pictures/Edit/@p.Key?handler=Mail" novalidate>
+                            <mp-field name="To" kind="email" label="@L["Share.MailTo"]" required value="@Model.To" autocomplete="off" msg-required="@L["Account.Email.Invalid"]" />
+                            <div class="mat-btn-row mat-btn-row--plain"><button type="submit" class="mat-btn mat-btn--secondary">@Ui.Icon("mail")<span>@L["Share.Send"]</span></button></div>
+                        </form>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>

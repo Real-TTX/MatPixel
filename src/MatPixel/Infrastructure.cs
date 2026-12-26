@@ -163,7 +163,7 @@ public sealed class SecurityHeaders(RequestDelegate next)
     }
 }
 
-/// <summary>The housekeeping that runs by itself every six hours: old sessions go.</summary>
+/// <summary>The housekeeping that runs by itself every six hours: old sessions and the trash go.</summary>
 public sealed class MaintenanceService(IServiceScopeFactory scopes, ILogger<MaintenanceService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -195,7 +195,7 @@ public sealed class MaintenanceService(IServiceScopeFactory scopes, ILogger<Main
     {
         using var scope = scopes.CreateScope();
         var result = await scope.ServiceProvider.GetRequiredService<InstanceService>().CleanUpAsync(ct);
-        logger.LogInformation("Housekeeping: {Sessions} old sessions removed.", result.Sessions);
+        logger.LogInformation("Housekeeping: {Sessions} old sessions and {Pictures} pictures of the trash removed.", result.Sessions, result.Pictures);
     }
 }
 

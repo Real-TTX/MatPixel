@@ -1,0 +1,27 @@
+@page "/Pictures/Trash"
+@model MatPixel.Pages.Pictures.TrashModel
+@{
+    ViewData["Title"] = L["Trash.Title"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["Pictures.Title"].Value, "/Pictures"), (L["Trash.Title"].Value, null) };
+    ViewData["Width"] = "wide";
+}
+
+<div class="mat-list">
+    @if (Model.Items.Count == 0)
+    {
+        <partial name="_Empty" model="@(new EmptyStateModel("trash", L["Trash.Empty"].Value, L["Trash.Empty.Text", MatPixel.Services.Pictures.PictureService.TrashDays].Value, true))" />
+    }
+    else
+    {
+        <partial name="_Gallery" model="Model.Items" />
+    }
+
+    <partial name="_Pager" model="Model.Pager" />
+
+    @if (Model.Items.Count > 0)
+    {
+        <form class="mat-actions" method="post" asp-page-handler="Empty">
+            <button type="submit" class="mat-btn mat-btn--danger" data-confirm="@L["Trash.EmptyConfirm"]" data-confirm-ok="@L["Trash.EmptyNow"]">@Ui.Icon("trash")<span>@L["Trash.EmptyNow"]</span></button>
+        </form>
+    }
+</div>

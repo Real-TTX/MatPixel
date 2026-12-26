@@ -1,0 +1,24 @@
+@model IReadOnlyList<MatPixel.Services.Pictures.PictureRow>
+@inject CurrentUser Me
+@* The pictures as tiles. A tile leads to the page of the picture; there it is opened, shared and deleted. *@
+<div class="mat-gallery">
+    @foreach (var p in Model)
+    {
+        <a class="mat-tile" href="/Pictures/Edit/@p.Key">
+            <span class="mat-tile__media mp-checker">
+                @if (p.Small is { } small)
+                {
+                    <img src="/Pictures/Edit/@p.Key?handler=Small&amp;v=@small" alt="" loading="lazy" decoding="async" />
+                }
+                else
+                {
+                    @Ui.Icon("image")
+                }
+            </span>
+            <span class="mat-tile__body">
+                <span class="mat-tile__title">@p.Name</span>
+                <span class="mat-tile__meta">@if (p.HasLink) { @Ui.Icon("link", "mp-tile-link") }@(p.Trashed is { } gone ? L["Trash.Until", Dates.Relative(DateOnly.FromDateTime(Dates.Local(gone.AddDays(MatPixel.Services.Pictures.PictureService.TrashDays), Me.TimeZone)), Me.Today)].Value : Dates.Stamp(p.Saved, Me.TimeZone)) · @(p.Width) × @(p.Height)</span>
+            </span>
+        </a>
+    }
+</div>

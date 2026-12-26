@@ -1,0 +1,26 @@
+@page "/Pictures"
+@model MatPixel.Pages.Pictures.IndexModel
+@{
+    ViewData["Title"] = L["Pictures.Title"].Value;
+    ViewData["Width"] = "wide";
+}
+
+<div class="mat-list">
+    <partial name="_Toolbar" model="Model.Toolbar" />
+
+    @if (Model.Items.Count == 0)
+    {
+        <partial name="_Empty" model="@(new EmptyStateModel("image", L[Model.Toolbar.Total == 0 ? "Pictures.Empty" : "Pictures.NoMatch"].Value, L[Model.Toolbar.Total == 0 ? "Pictures.Empty.Text" : "Lists.ChangeTools"].Value, Model.Toolbar.Total == 0, "/Editor?new=1", L["Pictures.New"].Value, Model.Toolbar.UrlReset()))" />
+    }
+    else
+    {
+        <partial name="_Gallery" model="Model.Items" />
+    }
+
+    <partial name="_Pager" model="Model.Pager" />
+
+    <div class="mat-actions">
+        <a class="mat-btn mat-btn--primary" href="/Editor?new=1">@Ui.Icon("plus")<span>@L["Pictures.New"]</span></a>
+        <span class="mp-space">@Model.Space</span>
+    </div>
+</div>

@@ -1,0 +1,11 @@
+@page "/Account/Devices"
+@model MatPixel.Pages.Account.DevicesModel
+@{
+    ViewData["Title"] = L["Devices.Title"].Value;
+    ViewData["PageSub"] = L["Devices.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["Settings.Title"].Value, "/Account"), (L["Devices.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+}
+
+@* the page of the devices of MatPlatform, the same in every app: its forms post to /api/apps/v1/device/form and come back here *@
+<mat-devices />

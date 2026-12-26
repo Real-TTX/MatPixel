@@ -57,6 +57,14 @@ public static partial class Ui
         return Math.Abs(rounded % 1) < 1e-9 ? rounded.ToString("0", culture) : rounded.ToString("0." + new string('#', decimals), culture);
     }
 
+    /// <summary>The size of a file: "512 KB", "3.4 MB", "1.2 GB".</summary>
+    public static string Bytes(long bytes) => bytes switch
+    {
+        < 1024 * 1024 => $"{Math.Max(bytes > 0 ? 1 : 0, bytes / 1024)} KB",
+        < 1024L * 1024 * 1024 => $"{Number(bytes / 1048576d)} MB",
+        _ => $"{Number(bytes / 1073741824d, 2)} GB",
+    };
+
     /// <summary>A share in percent: "42 %" / "42%".</summary>
     public static string Percent(double value) => Localization.Languages.IsGerman ? $"{Number(value)} %" : $"{Number(value)}%";
 

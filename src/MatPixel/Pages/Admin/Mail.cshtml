@@ -1,0 +1,46 @@
+@page "/Admin/Mail"
+@model MatPixel.Pages.Admin.MailModel
+@{
+    ViewData["Title"] = L["Mail.Title"].Value;
+    ViewData["PageSub"] = L["Mail.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["Admin.Title"].Value, null), (L["Mail.Title"].Value, null) };
+    ViewData["Width"] = "narrow";
+}
+
+<form class="mat-form" method="post" novalidate>
+    <partial name="_FormSummary" model="ViewData.ModelState" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form">
+            <mp-field name="PublicUrl" kind="url" label="@L["Mail.PublicUrl"]" value="@Model.PublicUrl" placeholder="https://pixel.example.com" hint="@L["Mail.PublicUrl.Hint"]" />
+        </div>
+    </div>
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("mail")@L["Mail.Server"]</h2></div>
+        <div class="mat-card__body mat-form">
+            @if (Model.Fixed is { } sentence)
+            {
+                <p class="mp-muted">@sentence</p>
+            }
+            else
+            {
+                <mp-field name="Host" label="@L["Mail.Host"]" value="@Model.Host" placeholder="smtp.example.com" autocomplete="off" />
+                <div class="mp-two">
+                    <mp-field name="Port" kind="number" label="@L["Mail.Port"]" value="@Model.Port" min="1" max="65535" />
+                    <mp-field name="Security" kind="select" label="@L["Mail.Security"]" value="@Model.Security" options="Model.Securities" />
+                </div>
+                <mp-field name="UserName" label="@L["Mail.User"]" value="@Model.UserName" autocomplete="off" />
+                <mp-field name="Password" kind="password" label="@L["Account.Password"]" autocomplete="new-password" hint="@(Model.HasPassword ? L["Mail.Password.Kept"].Value : null)" />
+                <div class="mp-two">
+                    <mp-field name="FromAddress" kind="email" label="@L["Mail.From"]" value="@Model.FromAddress" placeholder="matpixel@example.com" autocomplete="off" />
+                    <mp-field name="FromName" label="@L["Mail.FromName"]" value="@Model.FromName" placeholder="MatPixel" autocomplete="off" />
+                </div>
+            }
+        </div>
+    </div>
+    <mp-buttons save="@L["Common.Save"]" back="/Admin/System">
+        @if (Model.Usable)
+        {
+            <button type="submit" class="mat-btn mat-btn--secondary mp-btn-collapse" formnovalidate formaction="/Admin/Mail?handler=Test" aria-label="@L["Mail.Test"]" data-tip="@L["Mail.Test"]">@Ui.Icon("mail")<span>@L["Mail.Test"]</span></button>
+        }
+    </mp-buttons>
+</form>

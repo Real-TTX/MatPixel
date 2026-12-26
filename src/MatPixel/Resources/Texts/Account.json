@@ -39,5 +39,16 @@
   "Account.Register.ToLogin": { "en": "To the sign-in", "de": "Zur Anmeldung" },
   "Account.Register.Submit": { "en": "Create account", "de": "Konto erstellen" },
   "Account.Register.HaveAccount": { "en": "Already have an account?", "de": "Schon ein Konto?" },
-  "Account.Register.Welcome": { "en": "Welcome to MatPixel! Try the quick add: “Buy milk tomorrow 5pm p1”.", "de": "Willkommen bei MatPixel! Probiere die Schnelleingabe: „Milch kaufen morgen 17 Uhr p1“." }
+  "Account.Register.Welcome": { "en": "Welcome to MatPixel! Try the quick add: “Buy milk tomorrow 5pm p1”.", "de": "Willkommen bei MatPixel! Probiere die Schnelleingabe: „Milch kaufen morgen 17 Uhr p1“." },
+  "Devices.Title": { "en": "Devices", "de": "Geräte" },
+  "Devices.Sub": { "en": "Programs that open and save your pictures here.", "de": "Programme, die deine Bilder hier öffnen und speichern." },
+  "Forgot.Title": { "en": "Forgot password", "de": "Passwort vergessen" },
+  "Forgot.Text": { "en": "You get a link by mail to choose a new one.", "de": "Du bekommst per Mail einen Link für ein neues." },
+  "Forgot.Send": { "en": "Send the link", "de": "Link senden" },
+  "Forgot.Sent": { "en": "If there is an account with this address, the link is on its way. It is good for one hour.", "de": "Gibt es ein Konto mit dieser Adresse, ist der Link unterwegs. Er gilt eine Stunde." },
+  "Forgot.Expired": { "en": "This link is not valid any more.", "de": "Dieser Link gilt nicht mehr." },
+  "Forgot.Again": { "en": "Send a new link", "de": "Neuen Link senden" },
+  "Forgot.Mail.Subject": { "en": "MatPixel: new password", "de": "MatPixel: neues Passwort" },
+  "Forgot.Mail.Text": { "en": "Hello {0},\nchoose a new password here. The link is good for one hour. If you did not ask for it, you need not do anything.", "de": "Hallo {0},\nhier wählst du ein neues Passwort. Der Link gilt eine Stunde. Hast du ihn nicht angefordert, musst du nichts tun." },
+  "Forgot.Mail.Button": { "en": "Choose a new password", "de": "Neues Passwort wählen" }
 }

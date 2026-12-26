@@ -29,5 +29,7 @@
   "System.ActiveLast7Days": { "en": "Signed in within 7 days", "de": "Angemeldet in 7 Tagen" },
   "System.Database": { "en": "Database", "de": "Datenbank" },
   "Connections.Title": { "en": "Connections", "de": "Verbindungen" },
-  "Connections.Sub": { "en": "What MatPixel uses from other apps and adds to a home screen", "de": "Was MatPixel von anderen Apps nutzt und einem Home-Screen hinzufügt" }
+  "Connections.Sub": { "en": "What MatPixel uses from other apps and adds to a home screen", "de": "Was MatPixel von anderen Apps nutzt und einem Home-Screen hinzufügt" },
+  "System.Space": { "en": "Space per account (MB)", "de": "Speicherplatz je Konto (MB)" },
+  "System.Space.Hint": { "en": "0 = no limit.", "de": "0 = ohne Grenze." }
 }

@@ -36,8 +36,8 @@ public sealed partial class PlatformTests
         var definition = MatPlatformBuilder.Build(MatPixelPlatform.Describe, "en");
         Assert.Equal(2, MatApiDefinition.ContractVersion);
         Assert.Equal(MatApiDefinition.ContractVersion, definition.Contract);
-        Assert.Empty(definition.Provides);
-        Assert.Equal([MatCapabilities.IdentityOidc], definition.Consumes.Select(c => c.Capability));
+        Assert.Equal(["image.edit"], definition.Provides.Select(c => c.Capability));
+        Assert.Equal([MatCapabilities.IdentityOidc, MatCapabilities.MailSmtp], definition.Consumes.Select(c => c.Capability));
         Assert.All(definition.Consumes, c => Assert.True(c.Optional));
 
         var contributes = definition.Contributes!;
@@ -45,8 +45,8 @@ public sealed partial class PlatformTests
         Assert.Equal(("editor", "MatPixel", "/Editor"), (launcher.Id, launcher.Label, launcher.Url));
         Assert.True(File.Exists(Path.Combine(Web, "wwwroot", launcher.Icon.TrimStart('/'))), launcher.Icon);
 
-        // the quick action: a new picture
-        Assert.Equal(["/Editor?new=1"], contributes.QuickActions.Select(q => q.Url));
+        // the quick actions: a new picture, My pictures
+        Assert.Equal(["/Editor?new=1", "/Pictures"], contributes.QuickActions.Select(q => q.Url));
         Assert.All(contributes.QuickActions, q => Assert.Equal("editor", q.Launcher));
 
         // every address leads to a real page of the app
@@ -95,9 +95,6 @@ public sealed partial class PlatformTests
 /// </summary>
 public sealed partial class PlatformAppTests
 {
-    private const string ApiKey = "test-api-key-0123456789";
-    private const string Password = "Start12345";
-
     [DbFact]
     public async Task The_api_says_contract_2_and_what_MatPixel_contributes()
     {
@@ -105,10 +102,10 @@ public sealed partial class PlatformAppTests
         using var api = app.Api();
         var definition = await api.GetFromJsonAsync<JsonElement>("/api");
         Assert.Equal(2, definition.GetProperty("contract").GetInt32());
-        Assert.Equal(["identity.oidc"], definition.GetProperty("consumes").EnumerateArray().Select(c => c.GetProperty("capability").GetString()));
+        Assert.Equal(["identity.oidc", "mail.smtp"], definition.GetProperty("consumes").EnumerateArray().Select(c => c.GetProperty("capability").GetString()));
         var contributes = definition.GetProperty("contributes");
         Assert.Equal("editor", contributes.GetProperty("launchers")[0].GetProperty("id").GetString());
-        Assert.Equal(1, contributes.GetProperty("quickActions").GetArrayLength());
+        Assert.Equal(2, contributes.GetProperty("quickActions").GetArrayLength());
         Assert.Equal(1, contributes.GetProperty("widgets").GetArrayLength());
 
         // the widgets show values that /api/state answers
@@ -131,9 +128,9 @@ public sealed partial class PlatformAppTests
         Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
         var connections = await answer.Content.ReadFromJsonAsync<JsonElement>();
         var uses = connections.GetProperty("uses").EnumerateArray().ToList();
-        Assert.Equal(["identity.oidc"], uses.Select(u => u.GetProperty("capability").GetString()));
+        Assert.Equal(["identity.oidc", "mail.smtp"], uses.Select(u => u.GetProperty("capability").GetString()));
         Assert.All(uses, u => Assert.Equal("none", u.GetProperty("source").GetString()));
-        Assert.Empty(connections.GetProperty("offers").EnumerateArray());
+        Assert.Equal(["image.edit"], connections.GetProperty("offers").EnumerateArray().Select(o => o.GetProperty("capability").GetString()));
         Assert.Equal("editor", connections.GetProperty("contributes").GetProperty("launchers")[0].GetProperty("id").GetString());
     }
 
@@ -193,90 +190,4 @@ public sealed partial class PlatformAppTests
     }
 
     private static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");
-
-    /// <summary>MatPixel in memory on a database and a data folder of its own, with <c>MAT_API_KEY</c> and the variables a test names.</summary>
-    private sealed partial class TestApp : IAsyncDisposable
-    {
-        private readonly string _data = Path.Combine(Path.GetTempPath(), "matpixel-tests", Guid.NewGuid().ToString("N")[..12]);
-        private WebApplicationFactory<Program> _factory = null!;
-
-        public TestDatabase Database { get; private set; } = null!;
-
-        public static async Task<TestApp> StartAsync(params (string Key, string Value)[] settings)
-        {
-            var app = new TestApp { Database = await TestDatabase.CreateAsync() };
-            Directory.CreateDirectory(app._data);
-            app._factory = new WebApplicationFactory<Program>().WithWebHostBuilder(web =>
-            {
-                web.UseEnvironment("Testing");
-                web.UseSetting("ConnectionStrings:Default", app.Database.Db.Database.GetConnectionString());
-                web.UseSetting("DataDirectory", app._data);
-                web.UseSetting("Logging:LogLevel:Default", "Warning");
-                web.UseSetting("MAT_API_KEY", ApiKey);
-                foreach (var (key, value) in settings)
-                {
-                    web.UseSetting(key, value);
-                }
-            });
-            return app;
-        }
-
-        /// <summary>A browser without a sign-in (cookies kept, no redirects followed), in English.</summary>
-        public HttpClient Client()
-        {
-            var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-            client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("en");
-            return client;
-        }
-
-        /// <summary>A caller of the platform API with the key.</summary>
-        public HttpClient Api()
-        {
-            var client = Client();
-            client.DefaultRequestHeaders.Add("X-Api-Key", ApiKey);
-            return client;
-        }
-
-        /// <summary>An account with the test password.</summary>
-        public async Task AddUserAsync(string email, UserRole role)
-        {
-            Database.Db.Users.Add(new User { Email = email, DisplayName = email.Split('@')[0], PasswordHash = new PasswordService().Hash(Password), Role = role });
-            await Database.Db.SaveChangesAsync();
-        }
-
-        /// <summary>A browser signed in through the local sign-in form.</summary>
-        public async Task<HttpClient> SignInAsync(string email)
-        {
-            var client = Client();
-            var form = await client.GetStringAsync("/Account/Login?local=1");
-            var answer = await client.PostAsync("/Account/Login?local=1", new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["Email"] = email,
-                ["Password"] = Password,
-                ["__RequestVerificationToken"] = TokenOf(form),
-            }));
-            Assert.Equal(HttpStatusCode.Redirect, answer.StatusCode);
-            return client;
-        }
-
-        public static string TokenOf(string html)
-        {
-            var match = TokenRegex().Match(html);
-            Assert.True(match.Success, "no anti-forgery token on the page");
-            return WebUtility.HtmlDecode(match.Groups["token"].Value);
-        }
-
-        public async ValueTask DisposeAsync()
-        {
-            await _factory.DisposeAsync();
-            await Database.DisposeAsync();
-            if (Directory.Exists(_data))
-            {
-                Directory.Delete(_data, recursive: true);
-            }
-        }
-
-        [GeneratedRegex("""name="__RequestVerificationToken" type="hidden" value="(?<token>[^"]+)""")]
-        private static partial Regex TokenRegex();
-    }
 }

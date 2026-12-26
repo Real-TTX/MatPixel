@@ -2,10 +2,15 @@ using System.Globalization;
 using System.Reflection;
 using System.Threading.RateLimiting;
 using MatPixel;
+using MatPixel.Api;
 using MatPixel.Data;
 using MatPixel.Localization;
 using MatPixel.Platform;
 using MatPixel.Services;
+using MatPixel.Services.Auth;
+using MatPixel.Services.Editing;
+using MatPixel.Services.Mail;
+using MatPixel.Services.Pictures;
 using MatPlatform;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -39,8 +44,28 @@ builder.Services.AddScoped<CurrentUser>();
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<ExternalSignInService>();
-builder.Services.AddScoped<MatPixel.Services.Auth.AccountDataService>();
+builder.Services.AddScoped<AccountDataService>();
 builder.Services.AddScoped<InstanceService>();
+builder.Services.AddSingleton(TimeProvider.System);
+
+// My pictures (docs/SERVER.md): the files are in the volume, what is known about them in the database.
+builder.Services.AddSingleton(new PictureFiles(dataDir));
+builder.Services.AddScoped<PictureService>();
+builder.Services.AddScoped<PublicAddress>();
+
+// Mail: through MatSMTP when Mattiverse sets its variables, else through the server of Administration → Mail, else none.
+builder.Services.AddSingleton(MatSmtpSettings.From(builder.Configuration));
+builder.Services.AddScoped<MailService>();
+builder.Services.AddScoped<LinkMail>();
+builder.Services.AddScoped<PasswordResetService>();
+builder.Services.AddSingleton<MailQueue>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<MailQueue>());
+
+// The pictures of other apps (docs/EDIT.md): this server asks them, without following them anywhere else.
+builder.Services.AddScoped<EditSessionService>();
+builder.Services.AddHttpClient(EditSessionService.Client, c => c.Timeout = TimeSpan.FromMinutes(10))
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, UseProxy = false, ConnectTimeout = TimeSpan.FromSeconds(10) });
+builder.Services.AddAppsApi();
 builder.Services.AddHostedService<MaintenanceService>();
 
 // The Mat platform contract (MatDesign docs/PLATFORM.md, contract 2): /api, /api/health, /api/state, /api/configure, /api/actions with MAT_API_KEY or a token of
@@ -100,6 +125,16 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         o.CookieScheme = CookieAuthenticationDefaults.AuthenticationScheme;
         o.LoginPath = "/Account/Login";
         o.AccessDeniedPath = "/Account/Login?local=1&denied=1";
+    })
+
+    // Programs on other devices (MatPixel Desktop): they show a code, the person allows them on /Account/Devices. Their key is good for /api/apps/v1 only.
+    .AddMatDeviceSignIn<DeviceStore>(o =>
+    {
+        o.AppName = Ui.AppName;
+        o.PagePath = "/Account/Devices";
+        o.Clients["matpixel-desktop"] = "MatPixel Desktop";
+        o.Clients["matpixel-ios"] = "MatPixel (iOS)";
+        o.PublicUrl = _ => PublicAddress.Clean(builder.Configuration[MatPlatformSettings.PublicUrlVariable]);
     });
 
 builder.Services.AddAuthorization(options =>
@@ -114,8 +149,13 @@ builder.Services.AddRazorPages(options =>
     options.Conventions.AllowAnonymousToPage("/Error");
     options.Conventions.AllowAnonymousToPage("/Account/Login");
     options.Conventions.AllowAnonymousToPage("/Account/Register");
+    options.Conventions.AllowAnonymousToPage("/Account/Forgot");
+    options.Conventions.AllowAnonymousToPage("/Account/Reset");
 
-    // the editor needs no account: the pictures stay on the device
+    // whoever has the link of a picture sees it
+    options.Conventions.AllowAnonymousToPage("/View");
+
+    // the editor needs no account: without one the pictures stay on the device
     options.Conventions.AllowAnonymousToPage("/Editor");
     options.Conventions.AuthorizeFolder("/Admin", "AdminOnly");
 }).AddMvcOptions(o =>
@@ -128,7 +168,8 @@ builder.Services.AddRazorPages(options =>
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    o.AddPolicy("signin", http => RateLimitPartition.GetFixedWindowLimiter(
+    // only what is sent counts: opening a page guesses nothing
+    o.AddPolicy("signin", http => HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method) ? RateLimitPartition.GetNoLimiter("read") : RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
@@ -190,6 +231,9 @@ app.MapPost("/language", async (HttpContext http, CurrentUser me, AppDbContext d
 
 app.MapGet("/health", async (AppDbContext db) => await db.Database.CanConnectAsync() ? Results.Ok("ok") : Results.StatusCode(503)).AllowAnonymous();
 app.MapMatPlatform();
+app.MapMatDeviceSignIn();
+app.MapAppsApi();
+app.MapImageEditApi();
 app.MapRazorPages();
 
 app.Run();

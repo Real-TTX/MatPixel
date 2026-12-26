@@ -30,6 +30,29 @@
 .mat-nav__version a { color: inherit; text-decoration: none; }
 .mat-nav__version a:hover, .mat-nav__version a:focus-visible { color: var(--mat-accent-text); text-decoration: underline; }
 
+/* ---- My pictures ---------------------------------------------------------------------------------------------------- */
+/* what is transparent shows as a chequer, like in the editor */
+.mp-checker { background: repeating-conic-gradient(var(--mat-surface-3) 0 25%, var(--mat-surface) 0 50%) 0 0 / 16px 16px; }
+.mat-tile__media.mp-checker img { object-fit: contain; }
+.mp-tile-link { width: 12px; height: 12px; margin-right: 4px; vertical-align: -1px; color: var(--mat-accent-text); }
+.mp-space { margin-left: auto; align-self: center; color: var(--mat-text-muted); font-size: var(--mat-fs-sm); }
+.mp-picture { display: grid; place-items: center; min-height: 160px; border-radius: var(--mat-radius-lg) var(--mat-radius-lg) 0 0; overflow: hidden; }
+.mp-picture img { display: block; width: auto; height: auto; max-width: 100%; max-height: min(62vh, 640px); }
+.mp-picture__facts { margin: 0 0 var(--mat-space-3); font-size: var(--mat-fs-sm); }
+.mp-version { display: inline-flex; align-items: center; gap: var(--mat-space-3); }
+.mp-version img { width: 48px; height: 36px; object-fit: contain; border-radius: var(--mat-radius-sm, 4px); }
+.mp-linkrow { display: flex; gap: var(--mat-space-2); }
+.mp-linkrow .mat-input { min-width: 0; flex: 1; }
+.mp-forgot { margin: 0; font-size: var(--mat-fs-sm); }
+
+/* the page behind the link of a picture: the picture first, as large as the window lets it */
+.mat-auth.mp-view { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--mat-space-4); padding: var(--mat-space-4); }
+.mp-view__picture { margin: 0; max-width: 100%; border-radius: var(--mat-radius-lg); overflow: hidden; border: 1px solid var(--mat-border); }
+.mp-view__picture img { display: block; width: auto; height: auto; max-width: 100%; max-height: calc(100dvh - 190px); }
+.mp-view__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--mat-space-3) var(--mat-space-6); width: 100%; max-width: 960px; }
+.mp-view__foot h1 { margin: 0; font-size: var(--mat-fs-lg); overflow-wrap: anywhere; }
+.mp-view__foot p { margin: 0; }
+
 /* the About page */
 .mp-about { display: grid; gap: var(--mat-space-4); }
 .mp-about__head { display: flex; align-items: center; gap: var(--mat-space-4); }

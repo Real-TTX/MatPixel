@@ -1,6 +1,7 @@
 using System.Globalization;
 using MatPixel.Localization;
 using MatPixel.Services;
+using MatPixel.Services.Auth;
 using MatPlatform;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
@@ -18,7 +19,7 @@ namespace MatPixel.Pages.Account;
 /// in without linking anything; Cancel deletes the pending link.
 /// </summary>
 [EnableRateLimiting("signin")]
-public sealed class LoginModel(AccountService accounts, SessionService sessions, ExternalSignInService externalSignIn, MatPlatformSettings platform, ILogger<LoginModel> logger)
+public sealed class LoginModel(AccountService accounts, SessionService sessions, ExternalSignInService externalSignIn, PasswordResetService resets, MatPlatformSettings platform, ILogger<LoginModel> logger)
     : PageModel
 {
     [BindProperty] public string Email { get; set; } = string.Empty;
@@ -30,6 +31,9 @@ public sealed class LoginModel(AccountService accounts, SessionService sessions,
     [BindProperty(SupportsGet = true)] public string ReturnUrl { get; set; } = string.Empty;
 
     public bool CanRegister { get; private set; }
+
+    /// <summary>A forgotten password can be set again by mail.</summary>
+    public bool CanReset { get; private set; }
 
     /// <summary>The sign-in through MatIdentity is configured.</summary>
     public bool IdentityEnabled => platform.IdentityEnabled;
@@ -80,6 +84,7 @@ public sealed class LoginModel(AccountService accounts, SessionService sessions,
         }
 
         CanRegister = (await accounts.SettingsAsync()).RegistrationOpen;
+        CanReset = await resets.IsAvailableAsync();
         return Page();
     }
 
@@ -87,6 +92,7 @@ public sealed class LoginModel(AccountService accounts, SessionService sessions,
     {
         Prepare();
         CanRegister = (await accounts.SettingsAsync()).RegistrationOpen;
+        CanReset = await resets.IsAvailableAsync();
         if (string.IsNullOrWhiteSpace(Email) || string.IsNullOrEmpty(Password))
         {
             ModelState.AddModelError(nameof(Email), Text.T("Account.Login.BothRequired"));
